@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpreadFolder マニュアル</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1f2328; --muted: #5b6270; --border: #dfe1e5;
+    --accent: #2f6fdf; --accent-soft: #e8f0fd; --code: #f1f2f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #17181b; --surface: #1f2125; --text: #e6e7ea; --muted: #a0a5ae; --border: #33363c;
+            --accent: #6ea2ff; --accent-soft: #1f2c44; --code: #2a2d33; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.75 "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; }
+  .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1200px; margin: 0 auto; }
+  nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 32px 16px 32px 24px;
+        border-right: 1px solid var(--border); font-size: 14px; }
+  nav .brand { font-weight: 700; font-size: 17px; margin-bottom: 16px; }
+  nav ol { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  nav li { counter-increment: s; }
+  nav a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+  nav a::before { content: counter(s) ". "; }
+  nav a:hover { background: var(--accent-soft); color: var(--text); }
+  main { padding: 40px 48px 96px; min-width: 0; }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  h2 { font-size: 22px; margin: 56px 0 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p, li { max-width: 46em; }
+  .lead { color: var(--muted); margin-top: 0; }
+  a { color: var(--accent); }
+  code, kbd { font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.88em; background: var(--code);
+              border-radius: 4px; padding: 1px 5px; }
+  kbd { border: 1px solid var(--border); border-bottom-width: 2px; }
+  table { border-collapse: collapse; margin: 12px 0; font-size: 15px; background: var(--surface); }
+  th, td { border: 1px solid var(--border); padding: 6px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  figure { margin: 16px 0 24px; max-width: 900px; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  /* Placeholder shown until the screenshot file exists. */
+  figure .placeholder { display: none; }
+  figure.missing img { display: none; }
+  figure.missing .placeholder { display: flex; align-items: center; justify-content: center; height: 220px;
+         border: 2px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: 14px; background: var(--surface); }
+  .note { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 6px; max-width: 46em; }
+  @media (max-width: 860px) {
+    .layout { display: block; }
+    nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+    main { padding: 24px 20px 64px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">SpreadFolder マニュアル</div>
+  <ol>
+    <li><a href="#start">はじめに</a></li>
+    <li><a href="#screen">画面の構成</a></li>
+    <li><a href="#sidebar">サイドバーと登録</a></li>
+    <li><a href="#tabs">タブとペイン</a></li>
+    <li><a href="#list">一覧の表示</a></li>
+    <li><a href="#hover">中身の一覧とプレビュー</a></li>
+    <li><a href="#address">アドレス欄と WEB 検索</a></li>
+    <li><a href="#sort">並べ替え・検索</a></li>
+    <li><a href="#drag">ドラッグ＆ドロップ</a></li>
+    <li><a href="#files">ファイルの操作</a></li>
+    <li><a href="#keys">キーボード</a></li>
+    <li><a href="#settings">設定</a></li>
+    <li><a href="#data">データと配布ファイル</a></li>
+  </ol>
+</nav>
+<main>
+  <h1>SpreadFolder マニュアル</h1>
+  <p class="lead">フォルダの中身をカードで並べ、マウスを載せるだけで中身の一覧やプレビューを広げて見られる Windows 用のファイル ブラウザーです。</p>
+
+  <h2 id="start">はじめに</h2>
+  <p><a href="https://github.com/falls247/SpreadFolder/releases/latest">Releases の最新版</a> から exe をダウンロードして起動します。インストールは要りません。迷ったら <code>SpreadFolder-&lt;版&gt;-win-x64.exe</code> を使ってください（<a href="#data">配布ファイルの違い</a>）。</p>
+  <ul>
+    <li>動作環境：Windows 10 22H2 / Windows 11（x64）</li>
+    <li>Web ページのタブには Microsoft Edge WebView2 ランタイムが要ります（Windows 11 には入っています）。</li>
+    <li>exe には署名がないため、初めて開くときに SmartScreen の警告が出ることがあります。</li>
+  </ul>
+
+  <h2 id="screen">画面の構成</h2>
+  <figure>
+    <img src="images/01-main.png" alt="SpreadFolder のメイン画面" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/01-main.png（メイン画面の全体）</div>
+    <figcaption>メイン画面。左がサイドバー、上がタブ列とツールバー・アドレス欄、中央がフォルダの中身。</figcaption>
+  </figure>
+  <table>
+    <tr><th>場所</th><th>内容</th></tr>
+    <tr><td>サイドバー（左）</td><td>クイック アクセス（最近の履歴・よく使う項目）、登録ファイル、登録フォルダ、登録ペイン、PC（クラウドのフォルダ・ドライブ・ネットワーク・ごみ箱）</td></tr>
+    <tr><td>タブ列（上）</td><td>開いているタブ。ドラッグで並べ替え、ペインや登録フォルダへドラッグ</td></tr>
+    <tr><td>ツールバー</td><td>戻る・進む・1 つ上へ・更新、アドレス欄、並べ替え・表示の切り替え、ペインの分割、検索</td></tr>
+    <tr><td>一覧（中央）</td><td>カード（縦長・正方形）か詳細表示。メッセージ行は上・下・非表示から選べます</td></tr>
+  </table>
+
+  <h2 id="sidebar">サイドバーと登録</h2>
+  <figure>
+    <img src="images/02-sidebar.png" alt="サイドバー" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/02-sidebar.png（サイドバーの各節）</div>
+    <figcaption>サイドバー。フォルダ・ドライブの行に止まると中身の一覧、クリックで新しいタブ。</figcaption>
+  </figure>
+  <ul>
+    <li><b>登録フォルダ</b>：よく使うフォルダを並べます。エクスプローラーやアプリの中からフォルダを節へドラッグするか、<b>タブ列のタブを節へドラッグ</b>すると登録できます（下の「<a href="#drag">ドラッグ＆ドロップ</a>」）。</li>
+    <li><b>登録ファイル</b>：よく使うファイルをクリック 1 つで開きます。</li>
+    <li><b>登録ペイン</b>：ペインの並びと各ペインのフォルダを名前を付けて保存し、クリック 1 つで開き直します。</li>
+    <li><b>登録グループ</b>：登録した行を名前付きのグループにまとめ、見出しの「＞」で開閉します（見出しや空いている所の右クリック）。</li>
+    <li>登録フォルダやタブのフォルダは、名前の変更や移動に追従します（エクスプローラーで変えたときも）。</li>
+    <li>「ネットワーク」で PC と共有フォルダを、「ごみ箱」で削除した項目を一覧し、元に戻せます。</li>
+  </ul>
+
+  <h2 id="tabs">タブとペイン</h2>
+  <figure>
+    <img src="images/03-panes.png" alt="ペインを分けて表示" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/03-panes.png（左右に分けたペインとタブの色）</div>
+    <figcaption>ペインを左右に分けた画面。タブとペインは同じ色で対応します。</figcaption>
+  </figure>
+  <ul>
+    <li>最近の履歴・よく使う項目・フォルダのタブを 1 本のタブ列に並べます。ドラッグで並べ替え、中クリック・× で閉じ、<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> で閉じたタブを開き直します。</li>
+    <li><b>表示していないタブに止まる</b>と、切り替えずにそのタブのフォルダの中身の一覧が出ます。一覧の並び方は<b>そのタブの並べ替え</b>（名前・更新日時・サイズ・種類と昇順 / 降順）に合わせます。</li>
+    <li>右クリックの「短縮表示」で名前を先頭の数文字に縮められます。設定の「自動タブ短縮」で、収まらないタブを自動で縮めます。</li>
+    <li><b>ペイン</b>：ツールバーのボタンか <kbd>Ctrl</kbd>+<kbd>\</kbd>（上下は <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>\</kbd>）で分けると空のペインができ、次に選んだタブ・フォルダが入ります。タブをペインの上へドラッグしても入れられ、ペインの上端へドラッグすると配置の候補から並べ方を選べます。1 つのグループは 4 ペインまでです。</li>
+    <li>グループの上のバーのドラッグでグループごと並べ替え、クリックで折りたたみます。</li>
+    <li>アドレス欄に URL を入れると Web ページのタブが開きます（戻る・進む・ページ内の検索・ブックマーク）。</li>
+  </ul>
+  <figure>
+    <img src="images/04-tab-hover.png" alt="表示していないタブに止まったときの一覧" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/04-tab-hover.png（表示していないタブに止まったときの一覧）</div>
+    <figcaption>表示していないタブに止まると、そのタブの並べ替えどおりの順で中身が出ます。</figcaption>
+  </figure>
+
+  <h2 id="list">一覧の表示</h2>
+  <figure>
+    <img src="images/05-details.png" alt="詳細表示" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/05-details.png（詳細表示）</div>
+    <figcaption>詳細表示。見出しの右クリックで列を追加、ドラッグで列の並べ替え。</figcaption>
+  </figure>
+  <ul>
+    <li>縦長のカード・正方形のカード・詳細表示を切り替えます。表示・並び方・カードの大きさ・列の幅はタブごとに覚え、新しいタブは直前のタブを引き継ぎます。</li>
+    <li>詳細表示は名前・更新日時・種類・サイズのほか、撮影日時・作成者などエクスプローラーと同じ列も追加できます。境界線のダブルクリックで幅を内容に合わせます。</li>
+    <li>OneDrive・Google Drive などの同期状態のマークをアイコンに重ねて表示します（設定でオフ）。</li>
+    <li>種類・更新日（日 / 週 / 月）の見出しで区切る「グループで表示」ができます。</li>
+  </ul>
+
+  <h2 id="hover">中身の一覧とプレビュー</h2>
+  <figure>
+    <img src="images/06-cascade.png" alt="カードに止まったときの中身の一覧" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/06-cascade.png（フォルダのカードに止まったときの中身の一覧と次の階層）</div>
+    <figcaption>フォルダのカードに止まると中身の一覧が出て、フォルダの行に止まるたびに次の階層が横に開きます。</figcaption>
+  </figure>
+  <ul>
+    <li>ファイルの行・カードに止まるとプレビューします：画像・PowerPoint・Word・Excel・テキスト・PDF・ZIP の中身など。テキストは主要な言語・JSON・ログなどを色分けします。</li>
+    <li>プレビューはホイールでスクロール・拡大し、<kbd>F3</kbd> で固定してその中を検索できます。大きさは小〜特大とフリーから選べます。</li>
+    <li>設定で動画の再生・GIF のアニメーション・Markdown の整形表示ができます。</li>
+  </ul>
+  <figure>
+    <img src="images/07-preview.png" alt="プレビュー" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/07-preview.png（テキストか画像のプレビュー）</div>
+    <figcaption>ファイルに止まったときのプレビュー。</figcaption>
+  </figure>
+
+  <h2 id="address">アドレス欄と WEB 検索</h2>
+  <figure>
+    <img src="images/08-address.png" alt="アドレス欄のフォルダ名に止まったときの一覧" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/08-address.png（上の階層のフォルダ名に止まったときの一覧）</div>
+    <figcaption>アドレス欄のフォルダ名に止まると、その下に中身の一覧が出ます。</figcaption>
+  </figure>
+  <ul>
+    <li>表示中のフォルダのパスをドライブから全部表示します。フォルダ名のクリックでそこへ移動します。</li>
+    <li>フォルダ名に止まると中身の一覧が出ます。<b>表示中のフォルダより上のフォルダ名ではフォルダとファイルの両方</b>を出し（ファイルはプレビュー・クリックで開く）、表示中のフォルダ名ではサブフォルダだけを出します。並び方は表示中のタブの並べ替えに合わせます。</li>
+    <li>空いている所のクリック・<kbd>Ctrl</kbd>+<kbd>L</kbd>・<kbd>Alt</kbd>+<kbd>D</kbd>・<kbd>F4</kbd> で入力欄になります。パスを入れて <kbd>Enter</kbd> で移動、ファイルなら開きます。<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> で WSL のパスに変換してコピーします。</li>
+    <li><code>cmd</code>・<code>powershell</code>・<code>wsl</code>・<code>code .</code> などを入れると、表示中のフォルダでそのコマンドを実行します。</li>
+  </ul>
+  <h3>アドレスバーでWEB検索</h3>
+  <p>設定 → 操作 の「アドレスバーでWEB検索」をオンにすると、アドレス欄に入力した文字がフォルダ・ファイル・Web アドレス・見つかるプログラムのどれでもないとき、選んだ検索エンジンで検索し、結果を Web ページのタブで開きます。</p>
+  <table>
+    <tr><th>入力の例</th><th>結果</th></tr>
+    <tr><td><code>E:\Dev</code> / <code>cmd</code> / <code>https://example.com</code></td><td>今までどおり移動・実行・ページを開く</td></tr>
+    <tr><td><code>今日の天気</code> / <code>wpf listview virtualization</code></td><td>検索エンジンで検索</td></tr>
+    <tr><td><code>? cmd</code>（先頭に <code>?</code>）</td><td>プログラム名でも必ず検索（この設定がオフでも）</td></tr>
+    <tr><td><code>C:\ない\パス</code></td><td>検索せず「見つかりません」</td></tr>
+  </table>
+  <p>検索エンジンは Google（既定）・Bing・Yahoo! JAPAN から選べます。</p>
+  <figure>
+    <img src="images/09-settings-actions.png" alt="設定の操作ページ" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/09-settings-actions.png（設定 → 操作 の「アドレスバーでWEB検索」）</div>
+    <figcaption>設定 → 操作。「アドレスバーでWEB検索」と検索エンジンの選択。</figcaption>
+  </figure>
+
+  <h2 id="sort">並べ替え・検索</h2>
+  <ul>
+    <li>並べ替えはタブごとです（手動 / 名前 / 更新日 / サイズ / 種類。ツールバーか空いている所の右クリック）。フォルダの中でもドラッグで並べた順をフォルダごとに保存し、📌 のピン留めは位置が動きません。</li>
+    <li><kbd>Ctrl</kbd>+<kbd>F</kbd> で表示中の一覧を名前で絞り込みます（一覧で文字を打っても始まる。全角・半角、ひらがな・カタカナを区別しない）。設定でサブフォルダも検索できます。</li>
+    <li>検索欄の「本文」で Word・Excel・PowerPoint・PDF の本文も検索します。</li>
+    <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> で中身が同じファイル（重複）を探します。</li>
+    <li>右クリックの「ファイル種別選択」で拡張子ごとにまとめて選択します。</li>
+  </ul>
+
+  <h2 id="drag">ドラッグ＆ドロップ</h2>
+  <ul>
+    <li>項目をフォルダへドラッグして移動・コピーします（同じドライブは移動、別のドライブはコピー。<kbd>Shift</kbd> / <kbd>Ctrl</kbd> で切り替え、<kbd>Alt</kbd> でショートカット）。エクスプローラーとの間でも、アドレス欄のフォルダ名へも落とせます。</li>
+    <li>カード・行・プレビューをほかのアプリへ渡せます（PowerPoint に画像を落とすと図として挿入）。</li>
+    <li>フォルダをサイドバーの登録フォルダ・登録ファイルの節へ落とすと登録します。</li>
+    <li><b>タブ列のタブを、サイドバーの登録フォルダの節へドラッグ</b>すると、そのタブのフォルダを登録します。入る位置に線が出て、離した位置に入ります。タブはそのまま残ります（Web ページのタブ・最近の履歴などの一覧・ネットワーク・ごみ箱は登録しません）。</li>
+  </ul>
+  <figure>
+    <img src="images/10-tab-register.png" alt="タブを登録フォルダへドラッグ" onerror="this.closest('figure').classList.add('missing')">
+    <div class="placeholder">スクリーンショット：images/10-tab-register.png（タブを登録フォルダの節へドラッグしている途中）</div>
+    <figcaption>タブを登録フォルダの節へドラッグ。線の位置に登録されます。</figcaption>
+  </figure>
+
+  <h2 id="files">ファイルの操作</h2>
+  <ul>
+    <li>複数選択（空いている所からのドラッグで範囲選択も）、切り取り・コピー・貼り付け（エクスプローラーとの間でも）、名前の変更（<kbd>F2</kbd>・選んだ名前の再クリック・複数のまとめての変更）、新しいフォルダー（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>）。</li>
+    <li>削除はごみ箱へだけです。<kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> で、アプリで行った名前の変更・コピー・移動・削除などを元に戻す・やり直します。</li>
+    <li>クリップボードの画像を PNG で保存します（<kbd>Ctrl</kbd>+<kbd>S</kbd>・空いている所の右クリック）。</li>
+    <li>右クリックからエクスプローラーのメニュー（送る・プロパティなど）も使え、表示中のフォルダをターミナル・PowerShell・VS Code・WSL で開けます。</li>
+  </ul>
+
+  <h2 id="keys">キーボード</h2>
+  <table>
+    <tr><th>キー</th><th>動作</th></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd></td><td>戻る / 進む</td></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Backspace</kbd></td><td>1 つ上へ</td></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>↓</kbd></td><td>選んだフォルダの中へ</td></tr>
+    <tr><td>矢印・<kbd>Home</kbd> / <kbd>End</kbd>・<kbd>PageUp</kbd> / <kbd>PageDown</kbd></td><td>項目の移動と選択（<kbd>Shift</kbd> で範囲、<kbd>Ctrl</kbd> で移動だけ）</td></tr>
+    <tr><td><kbd>Space</kbd>（フォルダの上）</td><td>中身の一覧</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>1</kbd>〜<kbd>9</kbd></td><td>タブの切り替え</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>新しいタブ（タブ列の ＋ と同じ白紙のページ。アドレス欄にすぐ入力できる）</td></tr>
+    <tr><td><kbd>Shift</kbd>+<kbd>F10</kbd> / <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>メニュー / プロパティ</td></tr>
+    <tr><td><kbd>F1</kbd>（<kbd>Ctrl</kbd>+<kbd>/</kbd>）</td><td>ショートカットの一覧</td></tr>
+  </table>
+
+  <h2 id="settings">設定</h2>
+  <p>ツールバーの設定ボタンで開きます。主な項目です（全項目は <a href="../specification.md">詳細仕様</a>）。</p>
+  <table>
+    <tr><th>ページ</th><th>主な項目</th></tr>
+    <tr><td>表示</td><td>テーマ（システム / ライト / ダーク）、文字の大きさ（100〜150%）、プレビューの大きさ、自動タブ短縮</td></tr>
+    <tr><td>フォルダ</td><td>隠しファイル・「.」で始まる項目の表示、自動更新の間隔</td></tr>
+    <tr><td>操作</td><td>ダブルクリックで開く、Web ページはこのアプリで開く、<b>アドレスバーでWEB検索</b>（Google / Bing / Yahoo! JAPAN）、実行形式を開く前に確認、右クリックのメニュー、メッセージの表示</td></tr>
+    <tr><td>データ</td><td>常駐モード（ログオン時に起動・閉じても終了しない）、このアプリについて（版と配布の種類）</td></tr>
+  </table>
+
+  <h2 id="data">データと配布ファイル</h2>
+  <p>設定・登録フォルダ・利用記録・ピン留めなどは <code>%LOCALAPPDATA%\SpreadFolder\</code> に保存します。</p>
+  <table>
+    <tr><th>ファイル</th><th>大きさ</th><th>内容</th></tr>
+    <tr><td><code>SpreadFolder-&lt;版&gt;-win-x64.exe</code></td><td>約 73 MB</td><td><b>迷ったらこれ</b>。.NET を同梱・圧縮</td></tr>
+    <tr><td><code>…-uncompressed.exe</code></td><td>約 164 MB</td><td>.NET 同梱・圧縮なし。起動直後のメモリが少し少ない</td></tr>
+    <tr><td><code>…-framework-dependent.exe</code></td><td>約 17 MB</td><td>.NET を同梱しない。<a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 デスクトップ ランタイム（x64）</a>が必要</td></tr>
+  </table>
+  <p class="note">.NET を同梱しない exe も、起動を速くする事前コンパイル済みのコード（ReadyToRun）を含むため、数 MB にはなりません。</p>
+</main>
+</div>
+</body>
+</html>

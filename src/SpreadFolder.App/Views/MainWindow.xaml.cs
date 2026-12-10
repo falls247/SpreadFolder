@@ -998,6 +998,15 @@ public partial class MainWindow : Window, IMainView, ICardHost
                 }
 
                 break;
+            case Key.N when !inTextBox && Keyboard.Modifiers == ModifierKeys.Control && !IsMenuTakingKeys():
+                e.Handled = true; // as the browsers: a new (blank) tab, the tab strip's ＋
+                if (!e.IsRepeat && _vm.CanAddBlankPane)
+                {
+                    _cascade.CloseAll();
+                    _vm.AddEmptyPaneCommand.Execute(null);
+                }
+
+                break;
             case Key.N when !inTextBox && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
                 e.Handled = true; // like Explorer: a new folder in the folder shown, in its edit box
                 if (!e.IsRepeat)
@@ -4262,6 +4271,16 @@ public partial class MainWindow : Window, IMainView, ICardHost
     // ---- IMainView ----------------------------------------------------------------------------
 
     public void CloseCascade() => _cascade.CloseAll();
+
+    // After the new page's layout and the click that asked for it (the ＋ button would keep the focus):
+    // only if the blank page is still the one on screen.
+    public void BeginAddressEditSoon() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+    {
+        if (_vm.IsBlankPane && IsActive)
+        {
+            BeginAddressEdit();
+        }
+    });
 
     public void CloseCardCascade() => _cascade.CloseCardCascade();
 

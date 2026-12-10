@@ -1,6 +1,7 @@
 using System.IO;
 using SpreadFolder.Core.Infrastructure;
 using SpreadFolder.Core.Listing;
+using SpreadFolder.Core.Ordering;
 using SpreadFolder.Shell;
 using SpreadFolder.ViewModels;
 
@@ -65,6 +66,12 @@ public interface ICascadeAnchor
     /// Deeper lists show files too, like any other cascade.
     /// </summary>
     bool FoldersOnly => false;
+
+    /// <summary>
+    /// The order of the cascade's lists (every level), or null for the listing's own order (folders first, by name).
+    /// A tab header gives its tab's sort mode, so the list under it matches what the tab shows.
+    /// </summary>
+    CardSortMode? SortMode => null;
 
     /// <summary>
     /// True when the cascade does not hang on the tab's content, so changes of that content

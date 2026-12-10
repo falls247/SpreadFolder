@@ -434,7 +434,10 @@ public sealed partial class MainViewModel
         _shownGroup = null; // SetShownGroup's notifications come with the new shown tab
         SelectedTab = blank; // announces the layout (the blank pane alone), then the active pane
         OnGroupsChanged();
-        SaveLocations(); // the address bar shows its hint: Ctrl+V / Ctrl+L or a click opens its edit box (not opened here: it would hold every hover list)
+        SaveLocations();
+        // Like a browser's new tab: the address bar's edit box opens, ready to type or paste a path.
+        // While it is open no hover list opens (Esc or a click elsewhere closes it and they come back).
+        View?.BeginAddressEditSoon();
     }
 
     /// <summary>

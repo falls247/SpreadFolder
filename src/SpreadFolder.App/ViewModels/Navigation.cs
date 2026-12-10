@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using SpreadFolder.Core.Ordering;
 using SpreadFolder.Views;
 
 namespace SpreadFolder.ViewModels;
@@ -89,8 +90,9 @@ public sealed record ItemRef(string Path, bool IsFolder, NavLocation? Target, It
 /// </summary>
 public sealed partial class BreadcrumbItem : ObservableObject, ICascadeAnchor
 {
-    public BreadcrumbItem(string text, NavLocation target, string? toolTip, string separator, bool isLast)
+    public BreadcrumbItem(string text, NavLocation target, string? toolTip, string separator, bool isLast, Func<CardSortMode>? sortMode = null)
     {
+        _sortMode = sortMode;
         Text = text;
         Target = target;
         ToolTip = toolTip;
@@ -135,7 +137,16 @@ public sealed partial class BreadcrumbItem : ObservableObject, ICascadeAnchor
 
     public bool OpensBelow => true;
 
-    public bool FoldersOnly => true;
+    /// <summary>
+    /// Only the shown folder's crumb lists its subfolders alone (its files are already on screen); a crumb above it
+    /// lists files too, so a file next to the path can be opened or previewed from the bar.
+    /// </summary>
+    public bool FoldersOnly => IsLast;
+
+    private readonly Func<CardSortMode>? _sortMode;
+
+    /// <summary>The list under a crumb follows the shown tab's sort, read when the list opens (the tab's sort can change after the crumbs are built).</summary>
+    CardSortMode? ICascadeAnchor.SortMode => _sortMode?.Invoke();
 
     /// <summary>Shows the same as <paramref name="other"/> (the bar keeps its crumbs, and so the list under one, when a reload builds the same path).</summary>
     public bool SameAs(BreadcrumbItem other) =>

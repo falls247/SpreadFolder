@@ -41,6 +41,16 @@ public partial class MainWindow
     /// </summary>
     private bool OnTabDraggedOverPanes(TabLayoutViewModel tab, Point? screen)
     {
+        // Over 登録フォルダ: released there, the tab's folder is registered (the line shows where it goes).
+        if (screen is { } overSidebar && RegistersTab(tab) && Sidebar.IsOverRegisteredArea(overSidebar))
+        {
+            MarkDropView(null);
+            ShowSnapBar(false);
+            Sidebar.ShowRegisterDropTargetAt(overSidebar, out _);
+            return true;
+        }
+
+        Sidebar.HideRegisterDropTargets();
         if (tab.IsBrowserTab || _vm.IsBrowserShown)
         {
             // A browser tab joins no group (MainViewModel.CanBeInGroup); over a page the snap bar would be hidden
@@ -75,6 +85,14 @@ public partial class MainWindow
     /// </summary>
     private bool OnTabDroppedOnPanes(TabLayoutViewModel tab, Point screen)
     {
+        if (RegistersTab(tab) && Sidebar.IsOverRegisteredArea(screen) && tab.ActivePane.CurrentFolderPath is { } folder)
+        {
+            Sidebar.ShowRegisterDropTargetAt(screen, out int? at);
+            OnTabDraggedOverPanes(tab, null);
+            _ = _vm.RegisterDroppedAsync([folder], at);
+            return false; // no pane took the tab: the strip's moves stand (CommitTabMove)
+        }
+
         bool target = OnTabDraggedOverPanes(tab, screen);
         var pane = _tabDropView?.Pane;
         var snap = _snapTarget;
@@ -99,6 +117,14 @@ public partial class MainWindow
         _ = _vm.PutInPaneAsync(tab, pane);
         return true;
     }
+
+    /// <summary>
+    /// The tab shows a folder of the file system that can be registered (not a browser tab, a fixed tab's top level,
+    /// ネットワーク / a computer's list or ごみ箱): a drag of it onto 登録フォルダ registers that folder.
+    /// </summary>
+    private static bool RegistersTab(TabLayoutViewModel tab) =>
+        !tab.IsBrowserTab && tab.ActivePane.CurrentFolderPath is { } path
+        && !NetworkPaths.IsVirtual(path) && !RecycleBinPaths.IsInBin(path);
 
     private void MarkDropView(PaneView? view)
     {

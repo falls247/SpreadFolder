@@ -695,14 +695,41 @@ public partial class SidebarView : UserControl
     /// section's rows (<see cref="MainViewModel.RegisteredFileRows"/> / <see cref="MainViewModel.RegisteredRows"/>; null:
     /// over the header, no rows or the section folded: after the others) and the name of the group it goes into (null: none).
     /// </summary>
-    public string? ShowRegisterDropTarget(RegisteredSectionKind kind, DragEventArgs e, out int? insertIndex)
+    public string? ShowRegisterDropTarget(RegisteredSectionKind kind, DragEventArgs e, out int? insertIndex) =>
+        ShowRegisterDropTarget(kind, e.GetPosition, out insertIndex);
+
+    /// <summary>
+    /// The 登録フォルダ section (its header or body, shown) is under <paramref name="screen"/> (physical pixels,
+    /// as <see cref="System.Windows.Media.Visual.PointToScreen"/>): a tab dragged from the strip is registered when released there.
+    /// </summary>
+    public bool IsOverRegisteredArea(Point screen) => Contains(RegisteredHeader, screen) || Contains(RegisteredBody, screen);
+
+    private static bool Contains(FrameworkElement element, Point screen)
+    {
+        if (!element.IsVisible || PresentationSource.FromVisual(element) is null)
+        {
+            return false;
+        }
+
+        Point p = element.PointFromScreen(screen);
+        return p.X >= 0 && p.Y >= 0 && p.X < element.ActualWidth && p.Y < element.ActualHeight;
+    }
+
+    /// <summary>
+    /// <see cref="ShowRegisterDropTarget(RegisteredSectionKind, DragEventArgs, out int?)"/> for a drag without drag-and-drop
+    /// events (a tab of the strip, moved under the mouse capture): the pointer at <paramref name="screen"/> (physical pixels).
+    /// </summary>
+    public void ShowRegisterDropTargetAt(Point screen, out int? insertIndex) =>
+        ShowRegisterDropTarget(RegisteredSectionKind.Folders, relativeTo => ((System.Windows.Media.Visual)relativeTo).PointFromScreen(screen), out insertIndex);
+
+    private string? ShowRegisterDropTarget(RegisteredSectionKind kind, Func<IInputElement, Point> positionIn, out int? insertIndex)
     {
         bool files = kind == RegisteredSectionKind.Files;
         var list = files ? FileRowList : Rows;
         var body = files ? FilesBody : RegisteredBody;
         bool expanded = files ? _vm?.FilesSection.IsExpanded == true : _vm?.RegisteredSection.IsExpanded == true;
         HideRegisterDropTargets(); // the other section's line
-        insertIndex = expanded ? ShowRowTarget(list, body, files ? FilesDropLine : DropLine, e.GetPosition(body), refuseOutside: true) : null;
+        insertIndex = expanded ? ShowRowTarget(list, body, files ? FilesDropLine : DropLine, positionIn(body), refuseOutside: true) : null;
         if (insertIndex is not int index || _vm is null)
         {
             HideRegisterDropTargets();

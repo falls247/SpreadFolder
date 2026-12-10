@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using SpreadFolder.Core.Ordering;
 using SpreadFolder.Core.Stores;
 using SpreadFolder.Core.Text;
 using SpreadFolder.Views;
@@ -197,4 +198,7 @@ public sealed partial class TabLayoutViewModel : ObservableObject, ICascadeAncho
 
     /// <summary>The strip is at the top: the list goes under the header (files too: a look into the tab).</summary>
     bool ICascadeAnchor.OpensBelow => true;
+
+    /// <summary>The list shows the folder in the order the tab does (the tab's sort mode).</summary>
+    CardSortMode? ICascadeAnchor.SortMode => ActivePane.SortMode;
 }

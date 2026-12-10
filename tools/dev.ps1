@@ -7,10 +7,10 @@
 #                                           失敗した段階で止まる（引数は run と同じくアプリに渡す）
 #   tools\dev.ps1 publish [uncompressed|framework|all]
 #                                           配布用の single-file exe を作り dist\ にコピー
-#                                           既定: .NET を同梱して圧縮した exe（dist\SpreadFolder.exe、約 65 MB）
-#                                           uncompressed: .NET を同梱し、圧縮しない exe（dist\uncompressed\SpreadFolder.exe、約 145 MB）
+#                                           既定: .NET を同梱して圧縮した exe（dist\SpreadFolder.exe、約 73 MB）
+#                                           uncompressed: .NET を同梱し、圧縮しない exe（dist\uncompressed\SpreadFolder.exe、約 164 MB）
 #                                           framework: .NET 10 デスクトップ ランタイムを別に入れて使う exe
-#                                           （dist\framework-dependent\SpreadFolder.exe、約 3.5 MB）
+#                                           （dist\framework-dependent\SpreadFolder.exe、約 17 MB）
 #                                           all: 上の 3 種類を続けて作る（publish-all.bat）。失敗したところで止まる
 #
 # ルートの build.bat / test.bat / run.bat / build-test-run.bat / publish.bat / publish-all.bat から呼ばれます（ダブルクリック可）。
@@ -265,9 +265,9 @@ function Show-Help {
     Write-Host '  test.bat           [追加の引数]       Core のテスト（例: test.bat --filter Ranking）'
     Write-Host '  run.bat            [アプリへの引数]   Debug ビルドして起動（例: run.bat --data-dir E:\tmp\data）'
     Write-Host '  build-test-run.bat [アプリへの引数]   ビルド（Debug）→ テスト → 起動を続けて実行。失敗した段階で止まる（引数は run.bat と同じ）'
-    Write-Host '  publish.bat                           配布用の exe（.NET 同梱・圧縮、約 65 MB）を作って dist\SpreadFolder.exe にコピー'
-    Write-Host '  publish.bat uncompressed              .NET 同梱・圧縮なしの exe（約 145 MB）を作って dist\uncompressed\SpreadFolder.exe にコピー'
-    Write-Host '  publish.bat framework                 .NET 10 デスクトップ ランタイムが必要な小さい exe（約 3.5 MB）を作って'
+    Write-Host '  publish.bat                           配布用の exe（.NET 同梱・圧縮、約 73 MB）を作って dist\SpreadFolder.exe にコピー'
+    Write-Host '  publish.bat uncompressed              .NET 同梱・圧縮なしの exe（約 164 MB）を作って dist\uncompressed\SpreadFolder.exe にコピー'
+    Write-Host '  publish.bat framework                 .NET 10 デスクトップ ランタイムが必要な小さい exe（約 17 MB）を作って'
     Write-Host '                                        dist\framework-dependent\SpreadFolder.exe にコピー'
     Write-Host '  publish-all.bat                       上の 3 種類を続けて作る（publish.bat all と同じ）。失敗したところで止まる'
 }

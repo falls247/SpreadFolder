@@ -534,6 +534,16 @@ public sealed class AppSettings
     public bool OpenWebPagesInApp { get; set; }
 
     /// <summary>
+    /// アドレスバーでWEB検索: text typed in the address bar that is no folder, file, web address or program found
+    /// (or that starts with <c>?</c>) is searched with <see cref="WebSearchEngine"/> in a browser tab. Off by default
+    /// (the text is then run as a command, as in Explorer). Read at every Enter.
+    /// </summary>
+    public bool AddressWebSearch { get; set; }
+
+    /// <summary>The engine of <see cref="AddressWebSearch"/>: <c>google</c> (default), <c>bing</c> or <c>yahoo</c> (Yahoo! JAPAN).</summary>
+    public string? WebSearchEngine { get; set; } = WebSearchEngines.Google;
+
+    /// <summary>
     /// Right-click menu of items: <c>app</c> (the app's own menu) or <c>windows</c> (Explorer's
     /// menu with the app's entries on top of it).
     /// </summary>
@@ -1032,6 +1042,7 @@ public sealed class AppSettings
         PreviewFreeWidth = PreviewFreeWidth > 0 ? PreviewSizes.FreeWidth(PreviewFreeWidth) : 0;
         PreviewFreeHeight = PreviewFreeHeight > 0 ? PreviewSizes.FreeHeight(PreviewFreeHeight) : 0;
         ItemMenu = ItemMenuStyles.ToSetting(ItemMenuStyles.FromSetting(ItemMenu));
+        WebSearchEngine = WebSearchEngines.ToSetting(WebSearchEngines.FromSetting(WebSearchEngine));
         MessagePosition = MessagePlacements.ToSetting(MessagePlacements.FromSetting(MessagePosition));
         RecentLimit = Math.Clamp(RecentLimit, 10, 500);
         FrequentLimit = Math.Clamp(FrequentLimit, 10, 200);

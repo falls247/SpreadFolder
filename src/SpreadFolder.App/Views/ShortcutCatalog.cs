@@ -26,6 +26,7 @@ public enum ShortcutId
     Refresh,
     CloseTab,
     ReopenTab,
+    NewBlankTab,
     SplitColumns,
     SplitRows,
     NextPane,
@@ -104,6 +105,7 @@ public static class ShortcutCatalog
             new("Ctrl + 9", "最後のタブ"), // same branch
             new("Ctrl + W", "表示中のタブを閉じる（分割しているときは操作中のペインのタブ）", ShortcutId.CloseTab), // same switch: Key.W → CloseTabCommand
             new("Ctrl + Shift + T", "閉じたタブを開き直す（タブの右クリックのメニューにも。複製は「タブを複製」）", ShortcutId.ReopenTab), // same switch: Key.T → ReopenClosedTabCommand
+            new("Ctrl + N", "新しいタブ（タブ列の ＋ と同じ白紙のページ。白紙のページを表示中は何もしない）", ShortcutId.NewBlankTab), // same switch: Key.N → AddEmptyPaneCommand
         ]),
         new("ペイン（タブの分割）",
         [

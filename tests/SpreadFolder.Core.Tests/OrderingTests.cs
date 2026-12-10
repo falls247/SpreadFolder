@@ -231,6 +231,28 @@ public class CardOrderingTests
         Assert.Equal(column, CardSortModes.ColumnOf(next));
         Assert.Equal(expected.ToString().EndsWith("Desc", StringComparison.Ordinal), CardSortModes.IsDescending(next));
     }
+
+    private static FsEntry Entry(string name, bool folder, int day, long length = 0) =>
+        new(name, @"C:\x\" + name, folder, false, length, T(day), folder ? FileAttributes.Directory : FileAttributes.Normal);
+
+    [Fact]
+    public void SortEntries_FollowsTheTabsSortMode_FoldersByDirection()
+    {
+        var entries = new[] { Entry("b", true, 1), Entry("a.txt", false, 3), Entry("c.txt", false, 2), Entry("a", true, 4) };
+
+        Assert.Equal(["a", "b", "a.txt", "c.txt"], CardOrdering.SortEntries(entries, CardSortMode.NameAsc).Select(e => e.Name));
+        Assert.Equal(["c.txt", "a.txt", "b", "a"], CardOrdering.SortEntries(entries, CardSortMode.NameDesc).Select(e => e.Name));
+        // by modified time folders and files interleave, newest first
+        Assert.Equal(["a", "a.txt", "c.txt", "b"], CardOrdering.SortEntries(entries, CardSortMode.ModifiedDesc).Select(e => e.Name));
+    }
+
+    [Fact]
+    public void SortEntries_ManualKeepsTheListingOrder()
+    {
+        var entries = new[] { Entry("z", false, 1), Entry("a", false, 2) };
+
+        Assert.Same(entries, CardOrdering.SortEntries(entries, CardSortMode.Manual));
+    }
 }
 
 public class ManualOrderTests

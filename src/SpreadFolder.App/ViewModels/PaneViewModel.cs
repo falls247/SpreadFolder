@@ -2080,7 +2080,7 @@ public sealed partial class PaneViewModel : ObservableObject
             }
         }
 
-        var next = items.Select((c, i) => new BreadcrumbItem(c.Text, c.Target, c.Tip, SeparatorAfter(i), i == items.Count - 1)).ToList();
+        var next = items.Select((c, i) => new BreadcrumbItem(c.Text, c.Target, c.Tip, SeparatorAfter(i), i == items.Count - 1, () => SortMode)).ToList();
         if (next.Count != Breadcrumbs.Count || !next.Zip(Breadcrumbs).All(p => p.First.SameAs(p.Second)))
         {
             // The same path keeps its crumbs (every load starts here): a crumb is a cascade anchor,

@@ -3,6 +3,7 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SpreadFolder.Core.Infrastructure;
 using SpreadFolder.Core.Listing;
+using SpreadFolder.Core.Ordering;
 using SpreadFolder.Core.Paths;
 using SpreadFolder.Core.Text;
 using SpreadFolder.Shell;
@@ -180,10 +181,14 @@ public sealed partial class EntryListViewModel : ObservableObject
     /// </summary>
     private readonly bool _foldersOnly;
 
-    public EntryListViewModel(string path, NavLocation location, IconCache icons, bool foldersOnly = false, ArchiveEntryRef? archive = null)
+    /// <summary>The order of the rows (<see cref="Views.ICascadeAnchor.SortMode"/>); null keeps the listing's order.</summary>
+    private readonly CardSortMode? _sortMode;
+
+    public EntryListViewModel(string path, NavLocation location, IconCache icons, bool foldersOnly = false, ArchiveEntryRef? archive = null, CardSortMode? sortMode = null)
     {
         _icons = icons;
         _foldersOnly = foldersOnly;
+        _sortMode = sortMode;
         Path = path;
         Location = location;
         Archive = archive;
@@ -236,6 +241,10 @@ public sealed partial class EntryListViewModel : ObservableObject
         }
 
         IReadOnlyList<FsEntry> entries = _foldersOnly ? listing.Entries.Where(e => e.IsDirectory).ToList() : listing.Entries;
+        if (_sortMode is { } sortMode)
+        {
+            entries = CardOrdering.SortEntries(entries, sortMode); // a copy: the listing is shared with the other lists and the cache
+        }
         var rows = new EntryRowViewModel[entries.Count];
         bool network = Location.Rel.Length == 0 && (NetworkPaths.IsVirtual(Location.Root) || RecycleBinPaths.IsRoot(Location.Root));
         for (int i = 0; i < rows.Length; i++)
