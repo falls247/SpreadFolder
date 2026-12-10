@@ -1,0 +1,281 @@
+<UserControl x:Class="SpreadFolder.Views.PreviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:SpreadFolder.Core.Listing;assembly=SpreadFolder.Core"
+             xmlns:local="clr-namespace:SpreadFolder.Views"
+             Focusable="False" Background="Transparent" Opacity="0"
+             FontFamily="{StaticResource Font.UI}">
+    <!--
+      Preview of a file row, hosted in a Popup beside the list like a flyout: a picture (image,
+      shell thumbnail, embedded cover), the first lines of a text file / Word document, or the
+      first cells of a sheet. Same frame as FlyoutView; the outer margin is PreviewView.ShadowMargin.
+      Width 320 and the MaxHeight 420s below are the Medium size; PreviewView.Size sets them per preview.
+    -->
+    <Grid x:Name="Root" Margin="16" Width="320">
+        <Border CornerRadius="10" Background="{StaticResource Flyout.Bg}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="22" ShadowDepth="6" Direction="270" Opacity="0.35" Color="Black" />
+            </Border.Effect>
+        </Border>
+        <Border x:Name="Card" CornerRadius="10" Padding="10" Cursor="Hand"
+                Background="{StaticResource Flyout.Bg}" BorderBrush="{StaticResource Flyout.Border}" BorderThickness="1"
+                TextElement.Foreground="{StaticResource Overlay.Text}"
+                ToolTip="{Binding ToolTipText}" ToolTipService.InitialShowDelay="900" ToolTipService.Placement="Mouse">
+            <DockPanel>
+                <TextBlock x:Name="TitleText" DockPanel.Dock="Top" Text="{Binding Title}" Cursor="Hand" FontSize="12.5" FontWeight="Bold"
+                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34" LineHeight="17"
+                           LineStackingStrategy="BlockLineHeight" Margin="2,0,2,2" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding InfoText}" FontSize="11" Foreground="{StaticResource Overlay.Muted}"
+                           TextTrimming="CharacterEllipsis" Margin="2,0,2,8" />
+
+                <!-- shown when the file goes on past the excerpt, or the excerpt is taller than the card,
+                     and while reading on (then it says how that goes: PreviewReading) -->
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding FooterText}" FontSize="11" Foreground="{StaticResource Overlay.Muted}" Margin="2,6,2,0">
+                    <TextBlock.Style>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsTruncated}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsOverflowing, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsReading}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ShowDocument}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <Grid>
+                    <!--
+                      picture (image, slide, PDF page…): the wheel zooms it around the pointer and, zoomed, a drag moves it
+                      (PreviewView.OnPictureWheel / OnPicturePress). PictureFrame keeps the picture's laid-out size and clips
+                      the zoomed picture to it; the zoom is a render transform, so the preview's size never changes.
+                    -->
+                    <Grid x:Name="PictureFrame" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Top">
+                        <Image x:Name="Picture" Source="{Binding Image}" Stretch="Uniform" StretchDirection="DownOnly"
+                               MaxHeight="420" HorizontalAlignment="Center" VerticalAlignment="Top"
+                               RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.RenderTransform>
+                                <MatrixTransform x:Name="PictureZoom" />
+                            </Image.RenderTransform>
+                        </Image>
+                        <Border x:Name="ZoomBadge" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="4" Padding="6,1"
+                                Margin="0,0,6,6" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                            <TextBlock x:Name="ZoomText" FontSize="11" Foreground="{DynamicResource Brush.Text}" />
+                        </Border>
+                    </Grid>
+
+                    <!--
+                      video (動画プレビューを有効化する): over the picture, which stays until the video has opened
+                      (PreviewView.StartVideo → OnVideoOpened collapses PictureFrame). A click on the picture pauses / plays,
+                      a double click opens the file (Card's press); the bar moves the position, the buttons step 10 s.
+                    -->
+                    <DockPanel x:Name="VideoPanel" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top">
+                        <Grid x:Name="VideoBar" DockPanel.Dock="Bottom" Margin="0,6,0,0" Cursor="Arrow">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="VideoBack" Grid.Column="0" Style="{StaticResource Btn.Icon}" Width="42" Height="24"
+                                    FontFamily="{StaticResource Font.UI}" FontSize="11" Foreground="{StaticResource Overlay.Text}" Focusable="False"
+                                    Content="−10秒" ToolTip="10 秒戻す" AutomationProperties.Name="10 秒戻す" />
+                            <Button x:Name="VideoPlay" Grid.Column="1" Style="{StaticResource Btn.Icon}" Width="28" Height="24" FontSize="12"
+                                    Foreground="{StaticResource Overlay.Text}" Focusable="False" />
+                            <Button x:Name="VideoForward" Grid.Column="2" Style="{StaticResource Btn.Icon}" Width="42" Height="24"
+                                    FontFamily="{StaticResource Font.UI}" FontSize="11" Foreground="{StaticResource Overlay.Text}" Focusable="False"
+                                    Content="+10秒" ToolTip="10 秒進める" AutomationProperties.Name="10 秒進める" />
+                            <Slider x:Name="VideoSeek" Grid.Column="3" Minimum="0" Maximum="1" IsMoveToPointEnabled="True" Focusable="False"
+                                    VerticalAlignment="Center" Margin="6,0" MinWidth="40" AutomationProperties.Name="再生位置" />
+                            <TextBlock x:Name="VideoTime" Grid.Column="4" FontSize="11" Foreground="{StaticResource Overlay.Muted}" VerticalAlignment="Center"
+                                       Typography.NumeralAlignment="Tabular" Margin="0,0,2,0" />
+                            <Button x:Name="VideoMute" Grid.Column="5" Style="{StaticResource Btn.Icon}" Width="28" Height="24" FontSize="12"
+                                    Foreground="{StaticResource Overlay.Text}" Focusable="False" />
+                        </Grid>
+                        <!-- transparent, so a press anywhere on the video area is the video's -->
+                        <Border x:Name="VideoHost" Background="Transparent">
+                            <MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Stretch="Uniform"
+                                          ScrubbingEnabled="True" />
+                        </Border>
+                    </DockPanel>
+
+                    <!--
+                      text file: monospace, one line each. Clipped to the card like Document below until
+                      the pointer rests on the preview: then PreviewView.BeginReading fixes the frame at its
+                      shown height, and the lines read on (PreviewReading) scroll inside it. Held (F3):
+                      the search row shows over the lines, inside the frame (PreviewView.BeginHold).
+                      Ctrl + wheel changes the lines' font size (OnLinesWheel → SetLinesZoom: a real reflow, so the
+                      lines' own scroll bars cover what no longer fits); LinesZoomBadge shows the size while not 100 %.
+                    -->
+                    <Grid>
+                    <ScrollViewer x:Name="LinesClip" MaxHeight="420" Focusable="False" CanContentScroll="False"
+                                  VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
+                                  Visibility="{Binding HasLines, Converter={StaticResource BoolToVis}}">
+                        <Border x:Name="LinesFrame" Margin="2,0,2,0" BorderBrush="{StaticResource Overlay.Divider}" BorderThickness="1" CornerRadius="4" Padding="6,4">
+                            <DockPanel>
+                                <!-- held (F3): the search box is put in SearchSlot in code while it is open (OpenSearch), never kept Hidden -->
+                                <Grid x:Name="SearchRow" DockPanel.Dock="Top" Height="26" Margin="0,0,0,4" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MinWidth="90" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="SearchSlot" />
+                                    <!-- the current match's place ("3/12", PreviewSearch) in the text colour, then what the search says, muted -->
+                                    <TextBlock x:Name="SearchStatusText" Grid.Column="1" FontSize="11" Foreground="{StaticResource Overlay.Muted}"
+                                               VerticalAlignment="Center" Margin="6,0,0,0" MaxWidth="184" TextTrimming="CharacterEllipsis"><Run x:Name="SearchCountRun" Foreground="{StaticResource Overlay.Text}" /><Run x:Name="SearchMessageRun" /></TextBlock>
+                                </Grid>
+                                <!-- long lines are not cut with "…": they scroll sideways (the scroll bar, Shift + wheel: OnLinesWheel) -->
+                                <local:PreviewLinesList x:Name="LinesList" ItemsSource="{Binding Lines}" Focusable="False" FontSize="11.5"
+                                                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                                        ScrollViewer.CanContentScroll="True"
+                                                        VirtualizingPanel.IsVirtualizing="True"
+                                                        VirtualizingPanel.VirtualizationMode="Recycling"
+                                                        VirtualizingPanel.ScrollUnit="Pixel">
+                                    <local:PreviewLinesList.Style>
+                                        <Style TargetType="{x:Type local:PreviewLinesList}">
+                                            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsReading}" Value="True">
+                                                    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </local:PreviewLinesList.Style>
+                                    <local:PreviewLinesList.Resources>
+                                        <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource ScrollBar.Overlay}" />
+                                    </local:PreviewLinesList.Resources>
+                                    <local:PreviewLinesList.Template>
+                                        <ControlTemplate TargetType="{x:Type local:PreviewLinesList}">
+                                            <ScrollViewer x:Name="PART_Scroll" Focusable="False" Padding="0" Style="{StaticResource ScrollViewer.NoCorner}"
+                                                          CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+                                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                                <ItemsPresenter />
+                                            </ScrollViewer>
+                                        </ControlTemplate>
+                                    </local:PreviewLinesList.Template>
+                                    <local:PreviewLinesList.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </local:PreviewLinesList.ItemsPanel>
+                                    <local:PreviewLinesList.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <!-- in colour by the file's language (SyntaxText; PreviewLine.Spans), plain without one -->
+                                                <TextBlock x:Name="Plain" local:SyntaxText.Spans="{Binding Spans}" local:SyntaxText.Text="{Binding Text}"
+                                                           FontFamily="{StaticResource Font.Mono}"
+                                                           TextWrapping="NoWrap" />
+                                                <!-- the search's current match (PreviewSearch): the line in three pieces -->
+                                                <TextBlock x:Name="Marked" FontFamily="{StaticResource Font.Mono}"
+                                                           TextWrapping="NoWrap" Visibility="Collapsed"><Run Text="{Binding Before, Mode=OneWay}" /><Run Text="{Binding Hit, Mode=OneWay}" Background="{DynamicResource Brush.Accent}" Foreground="{DynamicResource Brush.OnAccent}" /><Run Text="{Binding After, Mode=OneWay}" /></TextBlock>
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding HasMatch}" Value="True">
+                                                    <Setter TargetName="Plain" Property="Visibility" Value="Collapsed" />
+                                                    <Setter TargetName="Marked" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </local:PreviewLinesList.ItemTemplate>
+                                </local:PreviewLinesList>
+                            </DockPanel>
+                        </Border>
+                    </ScrollViewer>
+                        <Border x:Name="LinesZoomBadge" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="4" Padding="6,1"
+                                Margin="0,0,16,16" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                            <TextBlock x:Name="LinesZoomText" FontSize="11" Foreground="{DynamicResource Brush.Text}" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Word document / sheet: clipped to the card, never scrolled -->
+                    <ScrollViewer x:Name="Document" MaxHeight="420" Focusable="False" CanContentScroll="False"
+                                  VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
+                                  Visibility="{Binding ShowDocumentBlocks, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Margin="2,0,2,0">
+                            <TextBlock Text="{Binding Caption}" FontSize="11" Foreground="{StaticResource Overlay.Muted}"
+                                       TextTrimming="CharacterEllipsis" Margin="0,0,0,4"
+                                       Visibility="{Binding ShowCaption, Converter={StaticResource BoolToVis}}" />
+
+                            <!-- Word document: wrapped paragraphs, headings bold -->
+                            <ItemsControl ItemsSource="{Binding Paragraphs}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type core:WordParagraph}">
+                                        <TextBlock x:Name="ParagraphText" Text="{Binding Text}" FontSize="11.5" TextWrapping="Wrap"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsHeading}" Value="True">
+                                                <Setter TargetName="ParagraphText" Property="FontWeight" Value="Bold" />
+                                                <Setter TargetName="ParagraphText" Property="FontSize" Value="12.5" />
+                                                <Setter TargetName="ParagraphText" Property="Margin" Value="0,2,0,4" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Text}" Value="">
+                                                <Setter TargetName="ParagraphText" Property="Height" Value="4" />
+                                                <Setter TargetName="ParagraphText" Property="Margin" Value="0" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- sheet: cells are built in code (PreviewView.BuildTable) -->
+                            <Border x:Name="TableFrame" HorizontalAlignment="Left" BorderBrush="{StaticResource Overlay.Divider}"
+                                    BorderThickness="1,1,0,0" Visibility="Collapsed">
+                                <Grid x:Name="Table" />
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!--
+                      Markdown rendered (MD プレビューを有効化する): MarkdownRenderer's panel in MarkdownHost (SetMarkdown).
+                      The wheel scrolls it, Ctrl + wheel zooms it around the pointer (a layout transform at the
+                      renderer's fixed wrap width: nothing reflows), and zoomed, a drag pans it (OnMarkdownWheel / OnMarkdownPress).
+                    -->
+                    <Grid x:Name="MarkdownFrame" Visibility="{Binding HasMarkdown, Converter={StaticResource BoolToVis}}">
+                        <ScrollViewer x:Name="MarkdownClip" MaxHeight="420" Focusable="False" CanContentScroll="False" Margin="2,0,0,0"
+                                      Style="{StaticResource ScrollViewer.NoCorner}"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                            <ScrollViewer.Resources>
+                                <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource ScrollBar.Overlay}" />
+                            </ScrollViewer.Resources>
+                            <ContentPresenter x:Name="MarkdownHost" HorizontalAlignment="Left" VerticalAlignment="Top" TextElement.FontSize="12">
+                                <ContentPresenter.LayoutTransform>
+                                    <ScaleTransform x:Name="MarkdownZoom" />
+                                </ContentPresenter.LayoutTransform>
+                            </ContentPresenter>
+                        </ScrollViewer>
+                        <Border x:Name="MarkdownZoomBadge" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="4" Padding="6,1"
+                                Margin="0,0,14,14" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                            <TextBlock x:Name="MarkdownZoomText" FontSize="11" Foreground="{DynamicResource Brush.Text}" />
+                        </Border>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Margin="2,4,2,6" MinHeight="40"
+                                Visibility="{Binding ShowStatus, Converter={StaticResource BoolToVis}}">
+                        <ContentControl Style="{StaticResource Spinner}" Width="14" Height="14" Margin="0,0,8,0" Foreground="{StaticResource Overlay.Muted}"
+                                        VerticalAlignment="Top" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{StaticResource Overlay.Muted}" VerticalAlignment="Top" />
+                    </StackPanel>
+                </Grid>
+            </DockPanel>
+        </Border>
+        <!-- フリー only: dragging the corner sizes the card (OnResizePress…; the size is remembered by CascadeController) -->
+        <Border x:Name="ResizeGrip" Width="16" Height="16" Margin="0,0,1,1" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Background="Transparent" Cursor="SizeNWSE" Visibility="Collapsed">
+            <Path Data="M 12,4 L 4,12 M 12,8 L 8,12" Stroke="{StaticResource Overlay.Muted}" StrokeThickness="1.2" />
+        </Border>
+    </Grid>
+</UserControl>

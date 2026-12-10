@@ -1,0 +1,409 @@
+<Window x:Class="SpreadFolder.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:SpreadFolder.Views"
+        Title="設定" SizeToContent="Height" Width="520" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Surface}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True">
+    <Window.Resources>
+        <views:NotEmptyToVisibilityConverter x:Key="NotEmptyToVis" />
+        <Style x:Key="Section" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Muted}" />
+            <Setter Property="Margin" Value="0,16,0,8" />
+        </Style>
+        <Style x:Key="Help" TargetType="{x:Type TextBlock}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Muted}" />
+        </Style>
+        <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Margin" Value="0,4" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <!-- a tab of the settings: its name, underlined in the accent colour while shown -->
+        <Style x:Key="PageTab" TargetType="{x:Type RadioButton}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Muted}" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="12,8,12,6" />
+            <Setter Property="MinWidth" Value="64" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing.Btn}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border x:Name="Bd" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <!--
+      The settings in tabs (表示 / 操作 / フォルダ / 履歴 / データ / ペイン; Ctrl+Tab and Ctrl+PageDown switch).
+      New tabs go at the end: SettingsWindow.OnOk finds the page of an invalid field by its index.
+      The pages lie on top of each other. Until the first frame those not shown are Hidden, not Collapsed:
+      the window sizes to the tallest page, then SettingsWindow.FixHeight keeps that height and collapses
+      them, so it does not jump when the tab changes and the scroll bar follows the shown page alone. It is at most as tall as
+      the main window (MainWindow.ShowSettings sets MaxHeight): the page scrolls above the message
+      and the OK / キャンセル row, which always stay in view.
+    -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="14,6,14,0">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="TabView" Style="{StaticResource PageTab}" GroupName="Page" Content="表示" Checked="OnTabChecked"
+                             ToolTip="テーマ（配色）・文字の大きさ" />
+                <RadioButton x:Name="TabActions" Style="{StaticResource PageTab}" GroupName="Page" Content="操作" Checked="OnTabChecked"
+                             ToolTip="開き方・右クリックのメニュー・エクスプローラー" />
+                <RadioButton x:Name="TabFolders" Style="{StaticResource PageTab}" GroupName="Page" Content="フォルダ" Checked="OnTabChecked"
+                             ToolTip="隠しファイル・フォルダの自動更新" />
+                <RadioButton x:Name="TabPanes" Style="{StaticResource PageTab}" GroupName="Page" Content="ペイン" Checked="OnTabChecked"
+                             ToolTip="登録ペイン・ペインを閉じるときの動作" />
+                <RadioButton x:Name="TabHistory" Style="{StaticResource PageTab}" GroupName="Page" Content="履歴" Checked="OnTabChecked"
+                             ToolTip="最近の履歴・よく使う項目" />
+                <RadioButton x:Name="TabData" Style="{StaticResource PageTab}" GroupName="Page" Content="データ" Checked="OnTabChecked"
+                             ToolTip="サムネイルのキャッシュ・データフォルダ" />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer x:Name="PageScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid Margin="22,0,22,0">
+                <!-- 表示 -->
+                <StackPanel x:Name="PageView">
+                    <TextBlock Text="テーマ（配色）" Style="{StaticResource Section}" />
+                    <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface2}"
+                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="Theme" Content="システム" IsChecked="{Binding IsThemeSystem}"
+                                         ToolTip="Windows の設定（アプリのモード：ライト／ダーク）に合わせます" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="Theme" Content="ライト" IsChecked="{Binding IsThemeLight}" Margin="3,0,0,0" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="Theme" Content="ダーク" IsChecked="{Binding IsThemeDark}" Margin="3,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="「システム」は Windows の設定（アプリのモード）に合わせます。OK を押すと切り替わります。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+
+                    <TextBlock Text="文字の大きさ" Style="{StaticResource Section}" />
+                    <!-- one switch per step (SettingsViewModel.TextScaleChoices); the padding on the right is the last switch's margin -->
+                    <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3,3,0,3" Background="{DynamicResource Brush.Surface2}"
+                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                        <ItemsControl ItemsSource="{Binding TextScaleChoices}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="TextScale" MinWidth="56" Margin="0,0,3,0"
+                                                 Content="{Binding Label}" IsChecked="{Binding IsSelected}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Text="サイドバー・カード・詳細表示・中身の一覧（オーバーレイ・フライアウト）の文字を大きくします（タブ・ツールバー・メニュー・プレビューは変わりません）。OK を押すと切り替わります。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+
+                    <TextBlock Text="中身の一覧" Style="{StaticResource Section}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="NameLinesLabel" Text="名前の行数（1〜15）" VerticalAlignment="Center" />
+                        <TextBox x:Name="NameLinesBox" AutomationProperties.LabeledBy="{Binding ElementName=NameLinesLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding CascadeNameLinesText, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,3" />
+                    </Grid>
+                    <TextBlock Text="オーバーレイ・フライアウトの長い名前を指定の行数まで折り返します（1 は 1 行で、入りきらない分は「…」）。OK を押すと切り替わります（開いていた一覧は閉じます）。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+
+                    <TextBlock Text="プレビューの大きさ" Style="{StaticResource Section}" />
+                    <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface2}"
+                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PreviewSize" Content="小" IsChecked="{Binding IsPreviewSmall}" MinWidth="56" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PreviewSize" Content="中（標準）" IsChecked="{Binding IsPreviewMedium}" Margin="3,0,0,0" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PreviewSize" Content="大" IsChecked="{Binding IsPreviewLarge}" MinWidth="56" Margin="3,0,0,0" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PreviewSize" Content="特大" IsChecked="{Binding IsPreviewExtraLarge}" MinWidth="56" Margin="3,0,0,0" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PreviewSize" Content="フリー" IsChecked="{Binding IsPreviewFree}" MinWidth="56" Margin="3,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="ファイルの行に止まると出るプレビューの幅と高さです（文字の大きさは変わりません）。次に出すプレビューから変わります。フリーではプレビューの右下の角をドラッグして大きさを変えられ、その大きさを覚えます（はじめは大と同じ）。"
+                               Style="{StaticResource Help}" Margin="0,6,0,8" />
+                    <CheckBox Content="MD プレビューを有効化する" IsChecked="{Binding MarkdownPreview}" />
+                    <TextBlock Text="オンにすると、Markdown のファイル（.md・.markdown）のプレビューに、見出し・リスト・表・コード・画像（同じパソコンにあるものだけ）を整えた文書を表示します。ホイールで上下に送り、Ctrl + ホイールで拡大・縮小し、拡大中はドラッグで動かせます。オフのときは、ほかのテキストと同じく色分けした行を表示します。次に出すプレビューから変わります。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+                    <CheckBox Content="動画プレビューを有効化する" IsChecked="{Binding VideoPreview}" Margin="0,8,0,0" />
+                    <TextBlock Text="オンにすると、動画（.mp4・.mov・.mkv・.wmv など）のプレビューを音を消して繰り返し再生し、アニメーション GIF も動かします。下のバーで再生位置を変え、ボタンで 10 秒戻す・進めます。映像をクリックすると一時停止・再生し、ダブルクリックでファイルを開きます。Windows で再生できない形式（.webm・.flv など）とオンラインのみのファイルは、オフのときと同じく 1 コマの絵だけを表示します。オフのときは 1 コマの絵を表示し、クリックで開きます。次に出すプレビューから変わります。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+                    <CheckBox Content="ZIP の中身を一覧で表示する" IsChecked="{Binding ArchiveBrowse}" Margin="0,8,0,0" />
+                    <TextBlock Text="オンにすると、ZIP（.zip・.jar・.nupkg）に止まったとき、フォルダと同じように中身の一覧を表示します。中のフォルダは次の一覧で開き、中のファイルに止まるとプレビューを表示します。中のファイルをクリックすると、一時フォルダに取り出したコピー（読み取り専用。編集しても ZIP には戻りません）を開きます。プログラム（.exe など）は開きません。オフのときは、プレビューにファイルの数だけを表示します。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+
+                    <TextBlock Text="カード表示" Style="{StaticResource Section}" />
+                    <CheckBox Content="カード内にプレビューを表示する" IsChecked="{Binding ShowCardPreviews}" />
+                    <TextBlock Text="オンにすると、テキストのファイル（.txt・.bat・.json など）のカードに、アイコンの代わりに先頭の行を表示します。オフのときはアイコンだけを表示し、カードのためにファイルを読みません。OK を押すと切り替わります。"
+                               Style="{StaticResource Help}" Margin="20,0,0,8" />
+                    <CheckBox Content="クラウドの同期状態を表示する" IsChecked="{Binding ShowSyncOverlays}" />
+                    <TextBlock Text="オンにすると、OneDrive・Google Drive などの同期状態のマークを、エクスプローラーと同じようにカードの左下と詳細表示のアイコンに重ねて表示します。オフのときは表示せず、同期アプリへの問い合わせもしません。OK を押すと切り替わります。"
+                               Style="{StaticResource Help}" Margin="20,0,0,8" />
+                    <CheckBox Content="カード表示でクロップする" IsChecked="{Binding CropCardThumbnails}" />
+                    <TextBlock Text="オンにすると、画像のプレビューをカードの枠いっぱいに拡大し、はみ出した部分を切り取ります。オフのときは、画像の全体を枠の中に収めます（正方形のカードなら正方形の画像はどこも切り取られません）。OK を押すと切り替わります。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+
+                    <TextBlock Text="詳細表示" Style="{StaticResource Section}" />
+                    <CheckBox Content="名前列に対してカスケードを表示する" IsChecked="{Binding DetailsCascadeOnNameColumn}" />
+                    <TextBlock Text="オンにすると、フォルダの行の名前の列のどこに止まっても中身の一覧を出します（一覧は名前の列の右に出ます）。オフのときは、名前（アイコンと文字）の上に止まったときだけ、名前のすぐ右に出します。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+
+                    <TextBlock Text="タブ" Style="{StaticResource Section}" />
+                    <CheckBox Content="タブバーの重複を許可する" IsChecked="{Binding AllowDuplicateTabs}" />
+                    <TextBlock Text="オンにすると、登録フォルダ・ドライブなどからフォルダを開くとき、同じフォルダのタブがあっても新しいタブで開きます。オフのときは、そのフォルダのタブ（ペインに表示中のものを優先）を表示します。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ShortTabCharsLabel" Text="短縮タブに表示する文字数（0〜30）" VerticalAlignment="Center" />
+                        <TextBox x:Name="ShortTabCharsBox" AutomationProperties.LabeledBy="{Binding ElementName=ShortTabCharsLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding ShortTabCharsText, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,3" />
+                    </Grid>
+                    <TextBlock Text="タブの右クリックの「タブを短縮表示」・自動タブ短縮で短縮したタブと、折りたたんだペイングループ（グループのバーをクリック）のタブの名前を、先頭からこの文字数だけ表示します（既定は 4。0 はアイコンだけ）。OK を押すと切り替わります。"
+                               Style="{StaticResource Help}" Margin="0,6,0,8" />
+                    <CheckBox Content="自動タブ短縮" IsChecked="{Binding AutoShortenTabs}" />
+                    <TextBlock Text="オンにすると、タブがタブ列に収まらないとき、画面に出ていないタブ（表示中のタブと表示中のグループのタブ以外）を、短縮で縮む幅の大きいタブから順に、収まるまで短縮表示にします（幅が空けば元に戻します）。ペイングループは自動では折りたたみません。既定はオフです。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+                </StackPanel>
+
+                <!-- 操作 -->
+                <StackPanel x:Name="PageActions" Visibility="Hidden">
+                    <TextBlock Text="開き方" Style="{StaticResource Section}" />
+                    <CheckBox Content="ダブルクリックで開く" IsChecked="{Binding OpenOnDoubleClick}" />
+                    <TextBlock Text="オンにすると、カード・詳細表示の行は 1 回のクリックでその項目だけを選び、ダブルクリックで開きます（サイドバーと一覧の行は 1 回のクリックのまま）。選んだ項目の名前をダブルクリックより間を空けてもう一度クリックすると、名前を変更できます（エクスプローラーと同じ）。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+                    <CheckBox Content="Web ページはこのアプリで開く" IsChecked="{Binding OpenWebPagesInApp}" />
+                    <TextBlock Text="オンにすると、インターネット ショートカット（.url。http / https のページ）と HTML ファイル（.html / .htm）を、既定のブラウザではなくこのアプリのタブ（Web ページのタブ）で開きます。オフでも、右クリックの「このアプリのタブブラウザで開く」でタブで開けます。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+                    <CheckBox Content="実行形式を開く前に確認する" IsChecked="{Binding ConfirmExecutables}" />
+                    <TextBlock Text="「ダブルクリックで開く」がオンのときは、カード・詳細表示の行のダブルクリックでは確認しません（Enter、右クリックの「開く」、中身の一覧・プレビューのクリック、アドレス欄では確認します）。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+
+                    <TextBlock Text="右クリックのメニュー" Style="{StaticResource Section}" />
+                    <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface2}"
+                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="ItemMenu" Content="アプリのメニュー" IsChecked="{Binding IsItemMenuApp}" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="ItemMenu" Content="Windows のメニュー" IsChecked="{Binding IsItemMenuWindows}" Margin="3,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="「Windows のメニュー」は、項目と一覧の空いているところの右クリックでエクスプローラーのメニュー（7-Zip・送る・プロパティ、空いているところでは新規作成など）を出し、その上にアプリの項目を並べます。ドライブ・表示中のフォルダがない空いているところ・使えない項目や、エクスプローラーのメニューが 5 秒以内に準備できなかったときは、アプリのメニューを出します（準備できなかった項目は、しばらくアプリのメニューになります）。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+
+                    <TextBlock Text="メッセージの表示" Style="{StaticResource Section}" />
+                    <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface2}"
+                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="MessagePlacement" Content="上（アドレス欄の下）" IsChecked="{Binding IsMessageTop}" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="MessagePlacement" Content="下（一覧の下）" IsChecked="{Binding IsMessageBottom}" Margin="3,0,0,0" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="MessagePlacement" Content="表示しない" IsChecked="{Binding IsMessageOff}" Margin="3,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="「～を開きました」「パスをコピーしました」などの操作のメッセージを出す場所です。「表示しない」で出さなくなるのは、操作できたことを知らせるメッセージだけです。操作できなかった理由（見つからない・〜できない・前の操作の途中など）、警告、エラーは上に出します。OK を押すとすぐ切り替わります。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+
+                    <TextBlock Text="エクスプローラー" Style="{StaticResource Section}" />
+                    <CheckBox IsChecked="{Binding OpenExplorerInNewTab}">
+                        <TextBlock Text="エクスプローラーで表示するとき、開いているエクスプローラーに新しいタブで開く（Windows 11）" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <TextBlock Text="エクスプローラーが開いていないとき、またはタブに対応していない Windows では、新しいウィンドウで開きます。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+
+                    <TextBlock Text="常駐" Style="{StaticResource Section}" />
+                    <CheckBox Content="Windows のログオン時に起動する（ウィンドウを出さずに通知領域で待つ）" IsChecked="{Binding StartAtLogin}" />
+                    <TextBlock Text="{Binding StartAtLoginNote}" Style="{StaticResource Help}" Margin="20,0,0,0" />
+                    <CheckBox Content="ウィンドウを閉じても終了せず、通知領域に残る" IsChecked="{Binding KeepRunningOnClose}" />
+                    <TextBlock Text="次にウィンドウを出すとき（通知領域のアイコンのクリック、もう一度の起動）がすぐになります。終了は通知領域のアイコンの右クリックの「終了」です。常駐中はメモリを使い続けます。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+                </StackPanel>
+
+                <!-- フォルダ -->
+                <StackPanel x:Name="PageFolders" Visibility="Hidden">
+                    <TextBlock Text="表示する項目" Style="{StaticResource Section}" />
+                    <CheckBox Content="隠しファイル・フォルダを表示" IsChecked="{Binding ShowHidden}" />
+                    <CheckBox Content="「.」で始まるファイル・フォルダを表示" IsChecked="{Binding ShowDotItems}" />
+                    <TextBlock Text=".vscode や .gitignore など。隠し属性も付いているもの（Git の .git フォルダなど）は、上の「隠しファイル・フォルダを表示」もオンにすると表示します。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+
+                    <TextBlock Text="名前で検索（Ctrl + F）" Style="{StaticResource Section}" />
+                    <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface2}"
+                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="SearchScope" Content="表示中のフォルダだけ" IsChecked="{Binding IsSearchFolderOnly}" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="SearchScope" Content="サブフォルダも検索" IsChecked="{Binding IsSearchRecursive}" Margin="3,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="「サブフォルダも検索」は、表示中のフォルダの一致のあとに、その下のフォルダの一致を、ある場所（フォルダ）を添えて並べます。Windows Search のインデックスにある場所はすぐに出し、ない場所もフォルダをたどって探します（見つかった順に増えます。最大 5,000 件）。最近の履歴・よく使う項目の一覧では、いつも一覧の中だけを検索します。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+
+                    <TextBlock Text="フォルダの自動更新" Style="{StaticResource Section}" />
+                    <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface2}"
+                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="AutoRefresh" Content="自動更新なし" IsChecked="{Binding IsAutoRefreshOff}" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="AutoRefresh" Content="一定の間隔で更新" IsChecked="{Binding IsAutoRefreshInterval}" Margin="3,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="IntervalLabel" Text="更新の間隔（秒、2〜3600）" VerticalAlignment="Center" />
+                        <TextBox x:Name="IntervalBox" AutomationProperties.LabeledBy="{Binding ElementName=IntervalLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding AutoRefreshSecondsText, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding IsAutoRefreshInterval}" Margin="0,3" />
+                    </Grid>
+                    <TextBlock Text="表示中のフォルダを指定の間隔で確認し、ファイルの追加・削除・名前の変更・書き換えがあれば一覧を更新します（選択とスクロール位置は残ります）。名前・アドレスの入力中、メニュー・オーバーレイ・ダイアログの表示中、ドラッグ中、操作の直後、最小化中は待ちます。応答のないフォルダは間隔を延ばし、一覧は消しません。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <!-- 履歴 -->
+                <StackPanel x:Name="PageHistory" Visibility="Hidden">
+                    <TextBlock Text="最近の履歴・よく使う項目" Style="{StaticResource Section}" />
+                    <CheckBox Content="Windows の最近使った項目を含める" IsChecked="{Binding IncludeWindowsRecent}" />
+                    <CheckBox Content="開いたファイルを Windows の最近使った項目にも追加する" IsChecked="{Binding AddToWindowsRecent}" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="RecentLabel" Text="最近の履歴の表示件数（10〜500）" VerticalAlignment="Center" />
+                        <TextBox x:Name="RecentBox" AutomationProperties.LabeledBy="{Binding ElementName=RecentLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding RecentLimitText, UpdateSourceTrigger=PropertyChanged}" Margin="0,3" />
+                        <TextBlock x:Name="FrequentLabel" Grid.Row="1" Text="よく使う項目の表示件数（10〜200）" VerticalAlignment="Center" />
+                        <TextBox x:Name="FrequentBox" AutomationProperties.LabeledBy="{Binding ElementName=FrequentLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Row="1" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding FrequentLimitText, UpdateSourceTrigger=PropertyChanged}" Margin="0,3" />
+                    </Grid>
+
+                    <TextBlock Text="統計" Style="{StaticResource Section}" />
+                    <Button Style="{StaticResource Btn}" Content="よく使う項目の統計をリセット" Command="{Binding ResetStatsCommand}" HorizontalAlignment="Left" />
+                    <TextBlock Text="確認のうえ、アプリの利用記録（開いた回数・日時）をすべて消します。最近の履歴からも、このアプリで開いた項目が消えます（Windows の最近使った項目は残ります）。ピン留めは残り、ファイルは消しません。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <!-- データ -->
+                <StackPanel x:Name="PageData" Visibility="Hidden">
+                    <TextBlock Text="画像サムネイルのキャッシュ" Style="{StaticResource Section}" />
+                    <Grid Margin="0,0,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CacheLabel" Text="キャッシュの上限（MB、0〜8192。0 で保存しない）" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <TextBox x:Name="CacheBox" AutomationProperties.LabeledBy="{Binding ElementName=CacheLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding ThumbCacheMbText, UpdateSourceTrigger=PropertyChanged}" Margin="0,3" />
+                    </Grid>
+                    <TextBlock Text="一度表示した画像のサムネイルをデータフォルダの thumbs に保存し、次からすぐ表示します。ディスク上の上限で、メモリ上の上限は下の設定です。変更は次回の起動から有効です。"
+                               Style="{StaticResource Help}" />
+
+                    <TextBlock Text="メモリ上のサムネイル" Style="{StaticResource Section}" />
+                    <Grid Margin="0,0,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="MemoryLabel" Text="キャッシュの上限（MB、32〜4096）" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <TextBox x:Name="MemoryBox" AutomationProperties.LabeledBy="{Binding ElementName=MemoryLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding ThumbMemoryMbText, UpdateSourceTrigger=PropertyChanged}" Margin="0,3" />
+                        <TextBlock x:Name="HiddenLabel" Grid.Row="1" Text="隠したタブがキャッシュの外で持つ上限（MB、0〜4096）" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <TextBox x:Name="HiddenBox" AutomationProperties.LabeledBy="{Binding ElementName=HiddenLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Row="1" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding HiddenTabsMemoryMbText, UpdateSourceTrigger=PropertyChanged}" Margin="0,3" />
+                    </Grid>
+                    <TextBlock Text="表示したサムネイルをメモリに置いておく量です。隠したタブのカードは、キャッシュから追い出されたサムネイルも持ち続けます。その合計が 2 つ目の上限を超えると、古く隠したタブからカードを手放します（戻したときに作り直します）。0 にすると、隠したタブはキャッシュの外のサムネイルを持ちません。変更は OK ですぐ有効です。"
+                               Style="{StaticResource Help}" />
+
+                    <TextBlock Text="データフォルダ" Style="{StaticResource Section}" />
+                    <Button Style="{StaticResource Btn}" Content="データフォルダを開く" Command="{Binding OpenDataFolderCommand}" HorizontalAlignment="Left" />
+                    <TextBlock Text="設定・登録フォルダ・履歴・ログ・サムネイルのキャッシュを置いているフォルダを、エクスプローラーで開きます。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+
+                    <TextBlock Text="このアプリについて" Style="{StaticResource Section}" />
+                    <Button Style="{StaticResource Btn}" Content="このアプリについて" Click="OnAbout" HorizontalAlignment="Left" />
+                    <TextBlock Text="バージョンと配布の種類（圧縮版・無圧縮版・依存版）を表示します。コピーで不具合の報告に貼れます。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <!-- ペイン (the two buttons act at once, as 統計のリセット does; the check boxes apply on OK) -->
+                <StackPanel x:Name="PagePanes" Visibility="Hidden">
+                    <TextBlock Text="登録ペイン" Style="{StaticResource Section}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <!-- Enter here registers (OnPaneNameKeyDown), it does not press OK -->
+                        <TextBox x:Name="PaneNameBox" Style="{StaticResource Input}" Tag="登録ペインの名前" AutomationProperties.Name="登録ペインの名前"
+                                 Text="{Binding NewPaneName, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanRegisterPanes, Mode=OneTime}"
+                                 PreviewKeyDown="OnPaneNameKeyDown" Margin="0,3,8,3" />
+                        <Button Grid.Column="1" Style="{StaticResource Btn}" Content="現在のペインを登録する" Command="{Binding RegisterPanesCommand}"
+                                VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding RegisterPanesNote, Mode=OneTime}" Style="{StaticResource Help}" Margin="0,6,0,0" />
+                    <Button Style="{StaticResource Btn}" Content="現在のペインを上書きする" Command="{Binding OverwriteRegisteredPaneCommand}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                    <TextBlock Text="{Binding OverwritePaneNote}" Style="{StaticResource Help}" Margin="0,6,0,0" />
+                    <CheckBox Content="登録ペインの内容を自動記録する" IsChecked="{Binding PaneAutoRecord}" Margin="0,12,0,4" />
+                    <TextBlock Text="ペインで開くタブ・フォルダが変わるたびに、開いている登録ペインを上書きします。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
+                    <CheckBox IsChecked="{Binding PaneReuseOpenTabs}">
+                        <TextBlock Text="登録ペインを開くとき、同じフォルダのタブがあればそれを使う（タブを増やさない）" TextWrapping="Wrap" />
+                    </CheckBox>
+
+                    <TextBlock Text="ペインとタブ" Style="{StaticResource Section}" />
+                    <CheckBox Content="ペインを閉じたときにタブも閉じる" IsChecked="{Binding PaneCloseClosesTab}" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- the message (an invalid field, a reset) stays in view whichever tab is shown -->
+        <Grid Grid.Row="2" Margin="22,16,22,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Ok}"
+                           Visibility="{Binding Status, Converter={StaticResource NotEmptyToVis}}" />
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Danger}"
+                           Visibility="{Binding Error, Converter={StaticResource NotEmptyToVis}}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button Style="{StaticResource Btn.Primary}" Content="OK" MinWidth="100" Margin="0,0,8,0" IsDefault="True" Click="OnOk" />
+                <Button Style="{StaticResource Btn}" Content="キャンセル" MinWidth="100" IsCancel="True" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

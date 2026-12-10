@@ -1,0 +1,500 @@
+<Window x:Class="SpreadFolder.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:SpreadFolder.Views"
+        xmlns:vm="clr-namespace:SpreadFolder.ViewModels"
+        xmlns:layout="clr-namespace:SpreadFolder.Core.Layout;assembly=SpreadFolder.Core"
+        Title="SpreadFolder" Width="1280" Height="800" MinWidth="992" MinHeight="420"
+        Background="{DynamicResource Brush.Bg}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" AllowDrop="True"
+        Icon="pack://application:,,,/SpreadFolder;component/Assets/SpreadFolder.ico">
+    <Window.Resources>
+        <views:EnumEqualsConverter x:Key="EnumEquals" />
+        <views:NotEmptyToVisibilityConverter x:Key="NotEmptyToVis" />
+        <views:InverseBoolConverter x:Key="Not" />
+
+        <Style x:Key="MessageBar" TargetType="{x:Type Border}">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="Margin" Value="16,8,16,0" />
+            <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Accent}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Message.Kind}" Value="{x:Static vm:MessageKind.Success}">
+                    <Setter Property="Background" Value="{DynamicResource Brush.OkSoft}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Ok}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Message.Kind}" Value="{x:Static vm:MessageKind.Warning}">
+                    <Setter Property="Background" Value="{DynamicResource Brush.WarnSoft}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Warn}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Message.Kind}" Value="{x:Static vm:MessageKind.Error}">
+                    <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+          <!-- the width is set from settings.json in code (sidebar_width; 0 while the sidebar is hidden) and changed with the splitter -->
+          <ColumnDefinition x:Name="SidebarColumn" Width="220" MinWidth="140" MaxWidth="480" />
+          <ColumnDefinition Width="Auto" />
+          <!-- 724: the toolbar of 最近の履歴 (count, clear, filter, sort, view mode, size, refresh) without clipping -->
+          <ColumnDefinition Width="*" MinWidth="724" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Sidebar (§10.1): its sections live in SidebarView. Hidden as a whole with the toggle at the
+           left end of the tab row (ApplySidebarLayout). -->
+      <Border x:Name="SidebarPane" Grid.Column="0" Background="{DynamicResource Brush.Surface}">
+          <Grid>
+              <views:SidebarView x:Name="Sidebar" />
+
+              <!-- drop hint while dragging over the window: what a release does there (registration, or a move / copy
+                   into the folder under the pointer). A band at the top, over クイック アクセス, so that the 登録フォルダ
+                   and drive rows (drop targets) stay visible. -->
+              <Border x:Name="DropHint" Margin="6" CornerRadius="10" BorderThickness="2" BorderBrush="{DynamicResource Brush.Folder}"
+                      Background="{DynamicResource Brush.FolderSoft}" Opacity="0.94" Visibility="Collapsed" IsHitTestVisible="False"
+                      VerticalAlignment="Top">
+                  <TextBlock x:Name="DropHintText" Text="ドロップして登録" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Folder}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="8" />
+              </Border>
+          </Grid>
+      </Border>
+
+      <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" AutomationProperties.Name="サイドメニューの幅" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                    ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" Focusable="False" Cursor="SizeWE"
+                    Background="{DynamicResource Brush.Border}" ToolTip="ドラッグでサイドメニューの幅を変更"
+                    DragStarted="OnSplitterDragStarted" DragCompleted="OnSplitterDragCompleted" />
+
+      <Grid Grid.Column="2">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Sidebar toggle + tabs + settings (§5.1): one strip for every open tab (the row keeps its height without any tab) -->
+        <Border Grid.Row="0" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
+            <DockPanel Margin="8,0,8,0" MinHeight="38">
+                <Button DockPanel.Dock="Left" Style="{StaticResource Btn.Icon}" Content="&#xE90C;" ToolTip="サイドメニューを表示 / 隠す" AutomationProperties.Name="サイドメニューを表示 / 隠す"
+                        Command="{Binding ToggleSidebarCommand}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Content="&#xE713;" ToolTip="設定" AutomationProperties.Name="設定"
+                        Command="{Binding OpenSettingsCommand}" VerticalAlignment="Center" />
+                <views:FolderTabStrip x:Name="TabStrip" />
+            </DockPanel>
+        </Border>
+
+        <!-- Toolbar (§5.3): always shown; with no tab (or an empty pane active) its address bar takes a typed or pasted path -->
+        <Border Grid.Row="1" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1"
+                Padding="8,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE74A;" ToolTip="{views:ShortcutTip Text=1つ上へ, Id=Up}" AutomationProperties.Name="1つ上へ"
+                            Command="{Binding GoUpCommand}"
+                            Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}" />
+                    <!-- a browser tab: the page's back / forward (its history is the WebView2's); 更新 at the right reloads it -->
+                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE72B;" ToolTip="{views:ShortcutTip Text=戻る, Id=Back}" AutomationProperties.Name="戻る"
+                            Command="{Binding GoBackCommand}" IsEnabled="{Binding ActivePane.CanBrowseBack}"
+                            Visibility="{Binding IsBrowserShown, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE72A;" ToolTip="{views:ShortcutTip Text=進む, Id=Forward}" AutomationProperties.Name="進む"
+                            Command="{Binding GoForwardCommand}" IsEnabled="{Binding ActivePane.CanBrowseForward}"
+                            Visibility="{Binding IsBrowserShown, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+
+                <!--
+                  Address bar: the shown folder's whole path, a crumb per folder (E:\ 仕事 \ 案件; a
+                  fixed tab's list first). A crumb goes to its folder; resting on it lists its subfolders
+                  under it (the cascade, folders only). Too narrow: the first crumbs
+                  give way to "…" (TrailPanel), the end of the path stays. A press on the blank part
+                  (or Ctrl+L / Alt+D / F4) opens the edit box with the path selected: Enter goes to a
+                  typed path or runs a command in the folder (cmd, wsl, powershell, …), Esc gives up.
+                  The crumbs stay laid out (Hidden) under the box, so the bar keeps its height. The box
+                  is Collapsed while not editing: a TextBox in the layout keeps telling the IME (TSF)
+                  about its layout, and the IME's answer lays out the whole window under its lock
+                  (with UI Automation listening, that hung the app on a big folder).
+                  No folder (no tab, an empty pane, the blank page of ＋): no crumbs, a hint; a typed
+                  folder opens in a folder tab (MainViewModel.AddressLocation).
+                -->
+                <Border Grid.Column="1" x:Name="AddressBar" Margin="4,0,8,0" VerticalAlignment="Center" CornerRadius="6" BorderThickness="1"
+                        Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}"
+                        MouseLeftButtonUp="OnAddressBarClick">
+                    <Grid>
+                        <Border Cursor="IBeam">
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="ToolTip" Value="{views:ShortcutTip Text=クリックでパスを入力・コピー, Id=Address, Tail=。cmd・wsl・powershell などと入力すると、このフォルダで開きます}" />
+                                    <Style.Triggers>
+                                        <!-- no folder shown (no tab, an empty pane, the blank page of ＋): no path to copy, commands run in the user's folder -->
+                                        <!-- a browser tab: its URL (Enter goes there, a folder path opens a folder tab) -->
+                                        <DataTrigger Binding="{Binding ActivePane.IsBrowserTab}" Value="True">
+                                            <Setter Property="ToolTip" Value="{views:ShortcutTip Text=クリックで URL を入力, Id=Address, Tail=。フォルダのパスを入力するとフォルダのタブで開きます}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding ActivePane.IsPlaceholder}" Value="True">
+                                            <Setter Property="ToolTip" Value="{views:ShortcutTip Text=クリックでパスを入力, Id=Address, Tail=。フォルダのパスを入力・貼り付けて Enter で開きます。cmd・wsl・powershell などはユーザーのフォルダで開きます}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                        <!-- the "…" lies over the room TrailPanel keeps free at the start while it leaves crumbs out -->
+                        <Grid x:Name="Crumbs" Margin="1,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <ItemsControl x:Name="CrumbItems" ItemsSource="{Binding ActivePane.Breadcrumbs}" ClipToBounds="True" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <views:TrailPanel LeadWidth="20" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:BreadcrumbItem}">
+                                        <!-- a DockPanel, not a StackPanel: the button gets the width that is left, so a
+                                             last crumb too long for the bar trims its name (TrailPanel measures it narrower) -->
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Separator}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}" />
+                                            <!-- resting on it lists its subfolders under it (the cascade: BreadcrumbItem is an anchor) -->
+                                            <Button x:Name="CrumbButton" Style="{StaticResource Btn.Crumb}" Padding="4,3" ToolTip="{Binding ToolTip}"
+                                                    Command="{Binding DataContext.NavigateCrumbCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                    CommandParameter="{Binding}"
+                                                    MouseEnter="OnCrumbMouseEnter" MouseMove="OnCrumbMouseMove" MouseLeave="OnCrumbMouseLeave"
+                                                    PreviewMouseDown="OnCrumbMouseDown">
+                                                <TextBlock x:Name="CrumbText" Text="{Binding Text}" TextTrimming="CharacterEllipsis" MaxWidth="320" />
+                                            </Button>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsLast}" Value="True">
+                                                <Setter TargetName="CrumbText" Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                            <!-- the list under it is showing: highlighted as under the pointer, and no tooltip over the list -->
+                                            <DataTrigger Binding="{Binding IsHoverHeld}" Value="True">
+                                                <Setter TargetName="CrumbButton" Property="Background" Value="{DynamicResource Brush.Surface3}" />
+                                                <Setter TargetName="CrumbButton" Property="ToolTipService.IsEnabled" Value="False" />
+                                            </DataTrigger>
+                                            <!-- a drag would drop into this folder (IsMouseOver does not follow a drag) -->
+                                            <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                                <Setter TargetName="CrumbButton" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="…" Margin="6,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}"
+                                       ToolTip="{Binding ActivePane.AddressText}"
+                                       Visibility="{Binding (views:TrailPanel.IsTrimmed), ElementName=CrumbItems, Converter={StaticResource BoolToVis}}" />
+                            <!-- no folder (no tab, an empty pane, the blank page of ＋): no crumb. The hint keeps the bar's height
+                                 (the crumbs set it: the margin and the text as a crumb's) and says what it takes; the press goes to the bar -->
+                            <TextBlock x:Name="AddressHint" Text="パスを入力・貼り付け（Ctrl + L / Ctrl + V）" Margin="4,3" FontFamily="{StaticResource Font.UI}" FontSize="13"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding ActivePane.IsPlaceholder, Converter={StaticResource BoolToVis}}" />
+                            <!-- a browser tab: no crumbs (a URL is no folder to list), its page's URL; the press goes to the bar -->
+                            <TextBlock Text="{Binding ActivePane.Url}" Margin="4,3" FontFamily="{StaticResource Font.UI}" FontSize="13"
+                                       VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding ActivePane.IsBrowserTab, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                        <TextBox x:Name="AddressEdit" Style="{StaticResource AddressBox}" Visibility="Collapsed"
+                                 AutomationProperties.Name="アドレス" PreviewKeyDown="OnAddressKeyDown" LostKeyboardFocus="OnAddressLostFocus" />
+                    </Grid>
+                </Border>
+
+                <!-- its width is held while the address bar's edit box is open (BeginAddressEdit) -->
+                <StackPanel x:Name="CountPanel" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,12,0" ClipToBounds="True"
+                            Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ActivePane.ShownCountText}" Foreground="{DynamicResource Brush.Muted}"
+                               VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <!-- 「3 個を選択」 while items are selected -->
+                    <TextBlock Text="{Binding ActivePane.SelectionText}" Foreground="{DynamicResource Brush.Accent}" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="10,0,0,0" Typography.NumeralAlignment="Tabular"
+                               Visibility="{Binding ActivePane.SelectionText, Converter={StaticResource NotEmptyToVis}}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}">
+                    <!--
+                      Search of the shown list (Ctrl+F / F3): the items whose name holds every word typed
+                      (PaneViewModel.SearchText). Right of the count, so that a count that changes while
+                      typing does not move the box. The box is Collapsed except while typing (as the
+                      address bar's edit box, see above: a TextBox in the layout keeps the IME busy);
+                      while a search is on and the box is closed, the chip shows it (a click edits it,
+                      × clears it). The box lies over the chip while open.
+                    -->
+                    <!-- The list shows the duplicates (Ctrl + Shift + D): × (or Esc) brings the folder's own list back -->
+                    <Border x:Name="DuplicateChip" Margin="0,0,8,0" CornerRadius="6" BorderThickness="1" Padding="8,2,2,2" VerticalAlignment="Center"
+                            BorderBrush="{DynamicResource Brush.Accent}" Background="{DynamicResource Brush.AccentSoft}"
+                            ToolTip="{views:ShortcutTip Text=中身が同じファイルを表示中, Id=FindDuplicates, Tail=、× か Esc で終了}"
+                            Visibility="{Binding ActivePane.IsShowingDuplicates, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xF413;" FontFamily="{StaticResource Font.Icons}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
+                                       Foreground="{DynamicResource Brush.Accent}" />
+                            <TextBlock Text="重複" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource Btn.TabClose}" Margin="4,0,0,0" ToolTip="重複の表示を終える" AutomationProperties.Name="重複の表示を終える" Click="OnDuplicateClearClick" />
+                        </StackPanel>
+                    </Border>
+                    <Grid Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Border x:Name="SearchChip" CornerRadius="6" BorderThickness="1" Padding="8,2,2,2" Cursor="IBeam"
+                                BorderBrush="{DynamicResource Brush.Accent}" Background="{DynamicResource Brush.AccentSoft}"
+                                ToolTip="{views:ShortcutTip Text=一覧を名前で絞り込み中。クリックで編集, Id=Search, Tail=、× で解除}"
+                                Visibility="{Binding ActivePane.IsSearching, Converter={StaticResource BoolToVis}}"
+                                MouseLeftButtonUp="OnSearchChipClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE721;" FontFamily="{StaticResource Font.Icons}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
+                                           Foreground="{DynamicResource Brush.Accent}" />
+                                <TextBlock Text="{Binding ActivePane.SearchText}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <TextBlock Text="本文" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}"
+                                           Visibility="{Binding SearchContents, Converter={StaticResource BoolToVis}}" />
+                                <Button Style="{StaticResource Btn.TabClose}" Margin="4,0,0,0" ToolTip="検索を解除" AutomationProperties.Name="検索を解除" Click="OnSearchClearClick" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="SearchBox" Width="260" Visibility="Collapsed" CornerRadius="6" BorderThickness="1" Padding="6,0,0,0"
+                                BorderBrush="{DynamicResource Brush.Accent}" Background="{DynamicResource Brush.Surface}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE721;" FontFamily="{StaticResource Font.Icons}" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Brush.Muted}" />
+                                <!-- 本文: also the text of Office documents and PDFs (setting search_contents); no focus, so the box stays open -->
+                                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Toggle.Inline}" Content="本文" Margin="2,0,3,0"
+                                              IsChecked="{Binding SearchContents, Mode=TwoWay}" AutomationProperties.Name="本文も検索"
+                                              ToolTip="Word・Excel・PowerPoint・PDF の本文も検索（範囲は設定の「検索の範囲」に従う）" />
+                                <TextBox x:Name="SearchEdit" Style="{StaticResource AddressBox}" Height="24" AutomationProperties.Name="検索"
+                                         PreviewKeyDown="OnSearchKeyDown" LostKeyboardFocus="OnSearchLostFocus" TextChanged="OnSearchTextChanged" />
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                    <Button Style="{StaticResource Btn}" Content="履歴をクリア" Margin="0,0,8,0" Padding="10,4"
+                            Command="{Binding ClearHistoryCommand}"
+                            Visibility="{Binding ActivePane.ShowClearHistory, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+
+                <!-- what the list of 最近の履歴 / よく使う項目 shows: everything, folders only, files only -->
+                <Button Grid.Column="4" Style="{StaticResource Btn}" Margin="0,0,8,0" Padding="10,4" Click="OnFilterClick" AutomationProperties.Name="表示する項目"
+                        ToolTip="表示する項目（タブごと）：すべて / フォルダのみ / ファイルのみ"
+                        Visibility="{Binding ActivePane.ShowFilter, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE71C;" FontFamily="{StaticResource Font.Icons}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding ActivePane.FilterText}" VerticalAlignment="Center" />
+                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Font.Icons}" FontSize="9" VerticalAlignment="Center" Margin="6,1,0,0"
+                                   Foreground="{DynamicResource Brush.Muted}" />
+                    </StackPanel>
+                </Button>
+
+                <!-- sort mode of the selected tab (none with no tab / an empty pane: SetSortMode would ignore the pick) -->
+                <Button Grid.Column="5" Style="{StaticResource Btn}" Margin="0,0,10,0" Padding="10,4" Click="OnSortClick" AutomationProperties.Name="並べ替え"
+                        IsEnabled="{Binding HasTab}" Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}"
+                        ToolTip="並べ替え（タブごと。一覧の空いているところの右クリックからも選べます）。一覧はドラッグで並べた順、フォルダの中は既定の順（フォルダ→ファイル、名前順）が「手動」です。ピン留めした項目は位置が固定されます。">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8CB;" FontFamily="{StaticResource Font.Icons}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding ActivePane.SortModeText}" VerticalAlignment="Center" />
+                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Font.Icons}" FontSize="9" VerticalAlignment="Center" Margin="6,1,0,0"
+                                   Foreground="{DynamicResource Brush.Muted}" />
+                    </StackPanel>
+                </Button>
+
+                <!--
+                  View mode of the shown tab (each tab keeps its own: PaneViewModel.CardShape; MainViewModel.CardShape
+                  mirrors it): tall cards, square cards, or the details list. A click runs the
+                  command; Checked covers the choices made without a click (UI Automation selects a radio
+                  button by checking it), see OnViewModeChecked.
+                -->
+                <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"
+                            Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}">
+                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" ToolTip="カードの形：縦長" AutomationProperties.Name="カードの形：縦長"
+                                 IsChecked="{Binding CardShape, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Portrait}"
+                                 Command="{Binding SetCardShapeCommand}" CommandParameter="{x:Static layout:CardShape.Portrait}"
+                                 Checked="OnViewModeChecked">
+                        <Rectangle Width="10" Height="14" RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.5"
+                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" />
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" ToolTip="カードの形：正方形" AutomationProperties.Name="カードの形：正方形" Margin="2,0,0,0"
+                                 IsChecked="{Binding CardShape, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Square}"
+                                 Command="{Binding SetCardShapeCommand}" CommandParameter="{x:Static layout:CardShape.Square}"
+                                 Checked="OnViewModeChecked">
+                        <Rectangle Width="13" Height="13" RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.5"
+                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" />
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" ToolTip="表示：詳細" AutomationProperties.Name="表示：詳細" Margin="2,0,0,0"
+                                 IsChecked="{Binding CardShape, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Details}"
+                                 Command="{Binding SetCardShapeCommand}" CommandParameter="{x:Static layout:CardShape.Details}"
+                                 Checked="OnViewModeChecked">
+                        <!-- three bars: the rows of a list -->
+                        <StackPanel Width="12">
+                            <Rectangle Height="1.5" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" />
+                            <Rectangle Height="1.5" Margin="0,3,0,0" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" />
+                            <Rectangle Height="1.5" Margin="0,3,0,0" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <!-- split the active pane (MainViewModel.SplitPaneCommand): left | right, top / bottom; at the pane limit they close the pane beside it -->
+                    <Button Width="30" Height="28" Margin="10,0,0,0"
+                            ToolTipService.ShowOnDisabled="True"
+                            Command="{Binding SplitPaneCommand}" CommandParameter="{x:Static layout:SplitAxis.Columns}">
+                        <Button.Style>
+                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource Btn.Icon}">
+                                <Setter Property="ToolTip" Value="{views:ShortcutTip Text=左右に分割, Id=SplitColumns}" />
+                                <Setter Property="AutomationProperties.Name" Value="左右に分割" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPaneLimitReached}" Value="True">
+                                        <Setter Property="ToolTip" Value="右（なければ左）のペインを閉じる（ペインは 4 個まで）" />
+                                        <Setter Property="AutomationProperties.Name" Value="右（なければ左）のペインを閉じる（ペインは 4 個まで）" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Grid Width="14" Height="12">
+                            <Rectangle RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.5"
+                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                            <Rectangle Width="1.5" HorizontalAlignment="Center"
+                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                            <!-- at the pane limit the button closes a pane: a small × in the half it closes -->
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource Font.Icons}" FontSize="6"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Margin="0,0,2,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                       Visibility="{Binding IsPaneLimitReached, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                    </Button>
+                    <Button Width="30" Height="28" Margin="2,0,0,0"
+                            ToolTipService.ShowOnDisabled="True"
+                            Command="{Binding SplitPaneCommand}" CommandParameter="{x:Static layout:SplitAxis.Rows}">
+                        <Button.Style>
+                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource Btn.Icon}">
+                                <Setter Property="ToolTip" Value="{views:ShortcutTip Text=上下に分割, Id=SplitRows}" />
+                                <Setter Property="AutomationProperties.Name" Value="上下に分割" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPaneLimitReached}" Value="True">
+                                        <Setter Property="ToolTip" Value="下（なければ上）のペインを閉じる（ペインは 4 個まで）" />
+                                        <Setter Property="AutomationProperties.Name" Value="下（なければ上）のペインを閉じる（ペインは 4 個まで）" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Grid Width="14" Height="12">
+                            <Rectangle RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.5"
+                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                            <Rectangle Height="1.5" VerticalAlignment="Center"
+                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                            <!-- at the pane limit the button closes a pane: a small × in the half it closes -->
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource Font.Icons}" FontSize="6"
+                                       HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                       Margin="0,0,0,1"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                       Visibility="{Binding IsPaneLimitReached, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+
+                <!-- card size: nothing to size in the details list (disabled there, the value is kept) -->
+                <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0"
+                            ToolTipService.ShowOnDisabled="True" Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}">
+                    <StackPanel.Style>
+                        <Style TargetType="{x:Type StackPanel}">
+                            <Setter Property="ToolTip" Value="カードの大きさ（Ctrl + ホイールでも変更できます）" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CardShape}" Value="{x:Static layout:CardShape.Details}">
+                                    <Setter Property="IsEnabled" Value="False" />
+                                    <Setter Property="Opacity" Value="0.4" />
+                                    <Setter Property="ToolTip" Value="カードの大きさ（詳細表示では使いません）" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="&#xE71E;" FontFamily="{StaticResource Font.Icons}" FontSize="13" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Brush.Muted}" Margin="0,0,6,0" />
+                    <Slider x:Name="SizeSlider" AutomationProperties.Name="カードの大きさ" Width="110" Minimum="120" Maximum="400" TickFrequency="20" SmallChange="20" LargeChange="40"
+                            IsSnapToTickEnabled="True" VerticalAlignment="Center" Focusable="False"
+                            Value="{Binding CardSize, Mode=TwoWay}" />
+                </StackPanel>
+
+                <Grid Grid.Column="8">
+                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE72C;" ToolTip="{views:ShortcutTip Text=更新, Id=Refresh}" AutomationProperties.Name="更新"
+                            Command="{Binding RefreshCommand}"
+                            IsEnabled="{Binding ActivePane.IsLoading, Converter={StaticResource Not}}" />
+                    <ContentControl Style="{StaticResource Spinner}" Width="16" Height="16"
+                                    Visibility="{Binding ActivePane.IsLoading, Converter={StaticResource BoolToVis}}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Messages (§5.4) -->
+        <StackPanel Grid.Row="2">
+            <!-- top: メッセージの表示 = 上 (and all but success while it is 表示しない); the bottom one is under ContentHost -->
+            <Border Style="{StaticResource MessageBar}" Visibility="{Binding Message.ShowsAtTop, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Width="24" Height="22" FontSize="10" Content="&#xE711;"
+                            ToolTip="閉じる" AutomationProperties.Name="メッセージを閉じる" Click="OnHideMessage" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType={x:Type Border}}}" />
+                    <TextBlock Text="{Binding Message.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+            <!-- each pane's notice and error banner are at the top of the pane (PaneView) -->
+        </StackPanel>
+
+        <!--
+          The items of the shown tab (§6): its panes (PaneView), each with the card grid or the
+          details list by its own view mode.
+        -->
+        <!-- transparent, not null: a press on the blank area clears the selection, a right click there offers 貼り付け -->
+        <Grid x:Name="ContentHost" Grid.Row="3" Background="Transparent">
+            <!--
+              The panes of the shown tab: one PaneView each, with splitters between them (MainWindow.BuildPanes
+              from ShownLayout), under one PaneScreenHost. The hosts of the layouts shown before stay here, collapsed.
+            -->
+            <Grid x:Name="PaneArea" />
+
+            <!-- A tab dragged to the top of the panes: the layouts to drop it in (MainWindow.PaneDrag.cs draws them from PanePresets) -->
+            <Border x:Name="SnapBar" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Padding="12,8,12,12" CornerRadius="10"
+                    Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.BorderStrong}" BorderThickness="1"
+                    Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="10">
+                <StackPanel>
+                    <TextBlock Text="配置を選んでドロップ" HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource Brush.Muted}" Margin="0,0,0,8" />
+                    <StackPanel x:Name="SnapLayouts" Orientation="Horizontal" />
+                </StackPanel>
+            </Border>
+
+            <!-- Empty state: every tab was closed (the placeholder tab is selected: no cards, no texts of its own; an empty pane of a group has its own hint) -->
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+                <StackPanel.Style>
+                    <Style TargetType="{x:Type StackPanel}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasPanes}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="開いているタブはありません。左のメニューから項目を選ぶか、上のアドレス欄にパスを入力・貼り付けてください。" Foreground="{DynamicResource Brush.Muted}"
+                           TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                    <Button Style="{StaticResource Btn}" Padding="14,6" Content="最近の履歴を開く"
+                            CommandParameter="{x:Static vm:TabKind.Recent}" Command="{Binding OpenQuickTabCommand}" />
+                    <Button Style="{StaticResource Btn}" Padding="14,6" Margin="10,0,0,0" Content="よく使う項目を開く"
+                            CommandParameter="{x:Static vm:TabKind.Frequent}" Command="{Binding OpenQuickTabCommand}" />
+                </StackPanel>
+            </StackPanel>
+
+        </Grid>
+
+        <!-- Message line at the bottom of the main area (メッセージの表示 = 下): its own row, so it never covers items -->
+        <Border Grid.Row="4" Style="{StaticResource MessageBar}" Margin="16,6,16,8"
+                Visibility="{Binding Message.ShowsAtBottom, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Width="24" Height="22" FontSize="10" Content="&#xE711;"
+                        ToolTip="閉じる" AutomationProperties.Name="メッセージを閉じる" Click="OnHideMessage" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType={x:Type Border}}}" />
+                <TextBlock Text="{Binding Message.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+</Window>
