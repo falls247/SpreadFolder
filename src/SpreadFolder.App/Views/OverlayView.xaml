@@ -4,10 +4,10 @@
              xmlns:views="clr-namespace:SpreadFolder.Views"
              Focusable="False" Cursor="Arrow" Opacity="0">
     <!-- Level 1 of the cascade: drawn over the card's thumbnail area (§9.2). -->
-    <Border Background="{StaticResource Overlay.Bg}" TextElement.Foreground="{StaticResource Overlay.Text}">
+    <Border Background="{DynamicResource Overlay.Bg}" TextElement.Foreground="{DynamicResource Overlay.Text}">
         <DockPanel>
-            <Border DockPanel.Dock="Top" Background="{StaticResource Overlay.HeaderBg}" Padding="10,8,10,6">
-                <TextBlock Text="{Binding HeaderCounts}" FontSize="{DynamicResource Size.Overlay.HeaderFont}" FontWeight="Bold" Foreground="{StaticResource Overlay.Muted}"
+            <Border DockPanel.Dock="Top" Background="{DynamicResource Overlay.HeaderBg}" Padding="10,8,10,6">
+                <TextBlock Text="{Binding HeaderCounts}" FontSize="{DynamicResource Size.Overlay.HeaderFont}" FontWeight="Bold" Foreground="{DynamicResource Overlay.Muted}"
                            TextTrimming="CharacterEllipsis" />
             </Border>
             <views:EntryListView x:Name="Rows" Margin="10,2,6,8" />

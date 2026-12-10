@@ -10,14 +10,14 @@
     -->
     <Grid Margin="16" Width="280">
     <!-- the shadow sits on its own layer so scrolling the list never re-renders an effect -->
-    <Border CornerRadius="10" Background="{StaticResource Flyout.Bg}">
+    <Border CornerRadius="10" Background="{DynamicResource Flyout.Bg}">
         <Border.Effect>
             <DropShadowEffect BlurRadius="22" ShadowDepth="6" Direction="270" Opacity="0.35" Color="Black" />
         </Border.Effect>
     </Border>
     <Border x:Name="Card" CornerRadius="10" Padding="10"
-            Background="{StaticResource Flyout.Bg}" BorderBrush="{StaticResource Flyout.Border}" BorderThickness="1"
-            TextElement.Foreground="{StaticResource Overlay.Text}">
+            Background="{DynamicResource Flyout.Bg}" BorderBrush="{DynamicResource Flyout.Border}" BorderThickness="1"
+            TextElement.Foreground="{DynamicResource Overlay.Text}">
         <DockPanel>
             <!-- the title (up to 3 lines) and the counts follow 文字の大きさ (Size.Flyout.*, TextScale); the width stays -->
             <TextBlock x:Name="Header" DockPanel.Dock="Top" Text="{Binding Title}" FontSize="{DynamicResource Size.Flyout.TitleFont}" FontWeight="Bold"
@@ -35,7 +35,7 @@
                 </TextBlock.Style>
             </TextBlock>
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,0,2,6"
-                        TextElement.Foreground="{StaticResource Overlay.Muted}"
+                        TextElement.Foreground="{DynamicResource Overlay.Muted}"
                         Visibility="{Binding CountsKnown, Converter={StaticResource BoolToVis}}">
                 <StackPanel Orientation="Horizontal" Margin="0,0,12,0" Visibility="{Binding ShowFolderCount, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="11" Margin="0,1,4,0" />

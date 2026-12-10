@@ -182,10 +182,11 @@ public sealed partial class TabLayoutViewModel : ObservableObject, ICascadeAncho
     /// <summary>
     /// Nothing to list: a tab on screen (the shown tab, or one in a pane of the split: its content is
     /// there), the top list of 最近の履歴 / よく使う項目, an unknown root, or a tab whose last load
-    /// failed (its banner says why; it is read again when shown). A collapsed group's item lists nothing
-    /// either (it stands for several tabs).
+    /// failed (its banner says why; it is read again when shown). A collapsed group's item is not an anchor
+    /// (it stands for several tabs): the strip passes each of its names as the anchor of that name's tab
+    /// (FolderTabStrip.OnSegmentEnter), so a hidden member lists its folder as any tab that is not shown.
     /// </summary>
-    bool ICascadeAnchor.IsDisabled => IsSelected || IsOnScreen || IsCollapsedHead || IsCollapsedHidden
+    bool ICascadeAnchor.IsDisabled => IsSelected || IsOnScreen
         || ActivePane.CurrentFolderPath is null || ActivePane.BannerText is not null;
 
     /// <summary>

@@ -527,10 +527,14 @@ public partial class FolderTabStrip : UserControl
     /// </summary>
     private Point? _quietAt;
 
-    public event Action<FrameworkElement, TabLayoutViewModel>? TabEntered;
+    /// <summary>
+    /// The pointer came onto the anchor of a tab (hover): the tab's item, or one of the names of a collapsed
+    /// group's item (the group's item itself is no anchor). The list goes under the item (placement).
+    /// </summary>
+    public event Action<FrameworkElement, FrameworkElement, TabLayoutViewModel>? TabEntered;
 
     /// <summary>A move with no button held; the position is in the strip's coordinates (they do not scroll with the tabs).</summary>
-    public event Action<FrameworkElement, TabLayoutViewModel, Point>? TabMoved;
+    public event Action<FrameworkElement, FrameworkElement, TabLayoutViewModel, Point>? TabMoved;
 
     public event Action<FrameworkElement>? TabLeft;
 
@@ -565,18 +569,50 @@ public partial class FolderTabStrip : UserControl
 
     private void OnTabEnter(object sender, MouseEventArgs e)
     {
-        if (HoverAllowed(e) && sender is FrameworkElement { DataContext: TabLayoutViewModel tab } element)
+        if (HoverAllowed(e) && sender is FrameworkElement { DataContext: TabLayoutViewModel { IsCollapsedHead: false } tab } element)
         {
-            TabEntered?.Invoke(element, tab);
+            TabEntered?.Invoke(element, element, tab);
         }
     }
 
     private void OnTabMove(object sender, MouseEventArgs e)
     {
-        if (HoverAllowed(e) && sender is FrameworkElement { DataContext: TabLayoutViewModel tab } element)
+        // a collapsed group's item: its names raise their own (OnSegmentMove; the move bubbles up to here after it)
+        if (HoverAllowed(e) && sender is FrameworkElement { DataContext: TabLayoutViewModel { IsCollapsedHead: false } tab } element)
         {
-            TabMoved?.Invoke(element, tab, e.GetPosition(this));
+            TabMoved?.Invoke(element, element, tab, e.GetPosition(this));
         }
+    }
+
+    /// <summary>A name of a collapsed group (Segment) is the anchor of its tab: the list of that tab goes under the group's item.</summary>
+    private void OnSegmentEnter(object sender, MouseEventArgs e)
+    {
+        if (HoverAllowed(e) && sender is FrameworkElement { DataContext: TabLayoutViewModel tab } segment && ItemOf(segment) is { } item)
+        {
+            TabEntered?.Invoke(segment, item, tab);
+        }
+    }
+
+    private void OnSegmentMove(object sender, MouseEventArgs e)
+    {
+        if (HoverAllowed(e) && sender is FrameworkElement { DataContext: TabLayoutViewModel tab } segment && ItemOf(segment) is { } item)
+        {
+            TabMoved?.Invoke(segment, item, tab, e.GetPosition(this));
+        }
+    }
+
+    /// <summary>The tab item (the template's Tab) <paramref name="element"/> is in.</summary>
+    private static FrameworkElement? ItemOf(DependencyObject element)
+    {
+        for (var node = System.Windows.Media.VisualTreeHelper.GetParent(element); node is not null; node = System.Windows.Media.VisualTreeHelper.GetParent(node))
+        {
+            if (node is FrameworkElement { Name: "Tab" } tab)
+            {
+                return tab;
+            }
+        }
+
+        return null;
     }
 
     private void OnTabLeave(object sender, MouseEventArgs e)

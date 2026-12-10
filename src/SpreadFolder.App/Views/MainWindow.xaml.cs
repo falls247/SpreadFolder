@@ -197,8 +197,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
         TabStrip.Interacted += () => _cascade.CloseAll();
 
         // A tab that is not shown is an anchor too: resting on its header lists its folder under it (TabLayoutViewModel as ICascadeAnchor).
-        TabStrip.TabEntered += (element, tab) => _cascade.AnchorMouseEnter(element, element, tab);
-        TabStrip.TabMoved += (element, tab, position) => _cascade.AnchorMouseMove(element, element, tab, position);
+        TabStrip.TabEntered += (hover, placement, tab) => _cascade.AnchorMouseEnter(hover, placement, tab);
+        TabStrip.TabMoved += (hover, placement, tab, position) => _cascade.AnchorMouseMove(hover, placement, tab, position);
         TabStrip.TabLeft += element => _cascade.AnchorMouseLeave(element);
         TabStrip.TabsShifted += () => _cascade.AnchorsMoved<TabLayoutViewModel>();
         TabStrip.TabDraggedOverPanes += OnTabDraggedOverPanes;

@@ -24,7 +24,7 @@ namespace SpreadFolder.Views;
 /// layout transform at a fixed wrap width (no reflow), so a zoomed page pans like a picture
 /// (PreviewView.SetMarkdown). Raw HTML, maths and diagrams stay as their text. Pictures are only local
 /// files that are not online-only (<see cref="LoadImage"/>): nothing is fetched from the network.
-/// Colours are for the preview's background, which is always dark.
+/// Colours follow the theme, as the preview's background does (Syntax.*, Markdown.*, Overlay.Muted).
 /// </summary>
 public sealed class MarkdownRenderer
 {
@@ -43,10 +43,11 @@ public sealed class MarkdownRenderer
 
     private static readonly FontFamily Mono = new("Cascadia Mono, Consolas, BIZ UDGothic");
 
-    private static readonly Brush Muted = Frozen(0xB9, 0xC3, 0xD3);
-    private static readonly Brush Divider = Frozen(0xFF, 0xFF, 0xFF, 0x26);
-    private static readonly Brush CodeBack = Frozen(0xFF, 0xFF, 0xFF, 0x14);
-    private static readonly Brush HeaderBack = Frozen(0xFF, 0xFF, 0xFF, 0x10);
+    // the theme's (Themes/Light.xaml and Dark.xaml), looked up when the page is drawn (UI thread)
+    private static Brush? Muted => ThemeBrushes.Get("Overlay.Muted");
+    private static Brush? Divider => ThemeBrushes.Get("Markdown.Divider");
+    private static Brush? CodeBack => ThemeBrushes.Get("Markdown.CodeBack");
+    private static Brush? HeaderBack => ThemeBrushes.Get("Markdown.HeaderBack");
 
     private readonly string _folder;
     private readonly double _width;
@@ -91,13 +92,6 @@ public sealed class MarkdownRenderer
         }
 
         return root;
-    }
-
-    private static SolidColorBrush Frozen(byte r, byte g, byte b, byte a = 0xFF)
-    {
-        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
-        brush.Freeze();
-        return brush;
     }
 
     private void AddBlocks(Panel panel, ContainerBlock container, double width)
@@ -168,7 +162,11 @@ public sealed class MarkdownRenderer
             {
                 var inner = new StackPanel();
                 AddBlocks(inner, quote, width - 14);
-                TextElement.SetForeground(inner, Muted);
+                if (Muted is { } muted)
+                {
+                    TextElement.SetForeground(inner, muted);
+                }
+
                 return new Border
                 {
                     BorderBrush = Divider,
