@@ -7,17 +7,10 @@
     <FontFamily x:Key="Font.Mono">Cascadia Mono, Consolas, BIZ UDGothic</FontFamily>
     <FontFamily x:Key="Font.Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
-    <!-- Overlay / flyout colors: always dark, whatever the theme (§9.2, §9.3) -->
-    <SolidColorBrush x:Key="Overlay.Bg" Color="#DB0C0F14" />
-    <SolidColorBrush x:Key="Overlay.HeaderBg" Color="#0C0F14" />
-    <SolidColorBrush x:Key="Overlay.Text" Color="#F3F5F8" />
-    <SolidColorBrush x:Key="Overlay.TextHover" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Overlay.Muted" Color="#B9C3D3" />
-    <SolidColorBrush x:Key="Overlay.Divider" Color="#1FFFFFFF" />
-    <SolidColorBrush x:Key="Overlay.Hover" Color="#29FFFFFF" />
-    <SolidColorBrush x:Key="Overlay.Error" Color="#FCA5A5" />
-    <SolidColorBrush x:Key="Flyout.Bg" Color="#F00C0F14" />
-    <SolidColorBrush x:Key="Flyout.Border" Color="#24FFFFFF" />
+    <!--
+      The overlay / flyout / preview colours (Overlay.*, Flyout.*, Markdown.*, Syntax.*) follow the theme: they are in
+      Light.xaml and Dark.xaml, not here (this dictionary is merged after the theme, so a key here would win).
+    -->
     <SolidColorBrush x:Key="Busy.Scrim" Color="#59000000" />
 
     <!--
@@ -510,7 +503,9 @@
       Pointing at the bar shows the track and darkens / thickens the thumb inside the same width
       (PART_Track's cross margin 2 -> 1); on the thumb or dragging it is darkest.
       Colours: Brush.ScrollThumb / ScrollThumbHover / ScrollThumbActive / ScrollTrack in Light.xaml and
-      Dark.xaml; ScrollBar.Overlay shadows the same keys in its Style.Resources (always dark).
+      Dark.xaml. On the overlay / flyouts / preview, EntryListView and PreviewView alias the same keys to
+      Overlay.Scroll* in their own resources (each view is made anew, so it reads the theme of the moment;
+      a shared Style.Resources here would keep the first theme it was read with).
       Views never set a ScrollBar's Foreground: the thumb is TemplateBinding Foreground plus the triggers.
     -->
     <Style x:Key="ScrollThumb" TargetType="{x:Type Thumb}">
@@ -619,14 +614,11 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Thin light scroll bar on the dark overlay / flyouts: the same states, white on the always-dark background -->
+    <!--
+      Thin scroll bar on the overlay / flyouts / preview: the same states. Its colours are Overlay.Scroll* of the
+      theme, aliased to Brush.Scroll* by the view that uses it (EntryListView, PreviewView), not here.
+    -->
     <Style x:Key="ScrollBar.Overlay" TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource {x:Type ScrollBar}}">
-        <Style.Resources>
-            <SolidColorBrush x:Key="Brush.ScrollThumb" Color="#80FFFFFF" />
-            <SolidColorBrush x:Key="Brush.ScrollThumbHover" Color="#B3FFFFFF" />
-            <SolidColorBrush x:Key="Brush.ScrollThumbActive" Color="#E0FFFFFF" />
-            <SolidColorBrush x:Key="Brush.ScrollTrack" Color="#1AFFFFFF" />
-        </Style.Resources>
         <Setter Property="Width" Value="8" />
         <Setter Property="MinWidth" Value="8" />
         <Style.Triggers>

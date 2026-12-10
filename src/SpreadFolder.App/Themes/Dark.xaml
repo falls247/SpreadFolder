@@ -62,4 +62,45 @@
     <SolidColorBrush x:Key="Brush.ScrollThumbHover" Color="{StaticResource Color.ScrollThumbHover}" />
     <SolidColorBrush x:Key="Brush.ScrollThumbActive" Color="{StaticResource Color.ScrollThumbActive}" />
     <SolidColorBrush x:Key="Brush.ScrollTrack" Color="{StaticResource Color.ScrollTrack}" />
+
+    <!--
+      The cascade (the list inside a card, the flyouts) and the preview (§9.2, §9.3): dark in the dark theme.
+      Same keys in Light.xaml. The views make each popup anew, so a theme switch shows on the next one.
+    -->
+    <SolidColorBrush x:Key="Overlay.Bg" Color="#DB0C0F14" />
+    <SolidColorBrush x:Key="Overlay.HeaderBg" Color="#0C0F14" />
+    <SolidColorBrush x:Key="Overlay.Text" Color="#F3F5F8" />
+    <SolidColorBrush x:Key="Overlay.TextHover" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Overlay.Muted" Color="#B9C3D3" />
+    <SolidColorBrush x:Key="Overlay.Divider" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="Overlay.Hover" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="Overlay.Error" Color="#FCA5A5" />
+    <SolidColorBrush x:Key="Flyout.Bg" Color="#F00C0F14" />
+    <SolidColorBrush x:Key="Flyout.Border" Color="#24FFFFFF" />
+    <!-- their scroll bars (EntryListView / PreviewView alias them to Brush.Scroll*): white on the dark background -->
+    <SolidColorBrush x:Key="Overlay.ScrollThumb" Color="#80FFFFFF" />
+    <SolidColorBrush x:Key="Overlay.ScrollThumbHover" Color="#B3FFFFFF" />
+    <SolidColorBrush x:Key="Overlay.ScrollThumbActive" Color="#E0FFFFFF" />
+    <SolidColorBrush x:Key="Overlay.ScrollTrack" Color="#1AFFFFFF" />
+    <!-- MD プレビュー (MarkdownRenderer) -->
+    <SolidColorBrush x:Key="Markdown.Divider" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="Markdown.CodeBack" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="Markdown.HeaderBack" Color="#10FFFFFF" />
+    <!-- the text preview's colours (SyntaxText): on #0C0F14 each at least 4.5:1 -->
+    <SolidColorBrush x:Key="Syntax.Keyword" Color="#6CA6E8" />
+    <SolidColorBrush x:Key="Syntax.String" Color="#E0A07E" />
+    <SolidColorBrush x:Key="Syntax.Number" Color="#B5CEA8" />
+    <SolidColorBrush x:Key="Syntax.Comment" Color="#7FA86A" />
+    <SolidColorBrush x:Key="Syntax.Tag" Color="#4EC9B0" />
+    <SolidColorBrush x:Key="Syntax.Attribute" Color="#DCDCAA" />
+    <SolidColorBrush x:Key="Syntax.Key" Color="#9CDCFE" />
+    <SolidColorBrush x:Key="Syntax.Heading" Color="#79B8FF" />
+    <SolidColorBrush x:Key="Syntax.Code" Color="#D7BA7D" />
+    <SolidColorBrush x:Key="Syntax.Link" Color="#4FC1FF" />
+    <SolidColorBrush x:Key="Syntax.Date" Color="#4EC9B0" />
+    <SolidColorBrush x:Key="Syntax.Error" Color="#F87171" />
+    <SolidColorBrush x:Key="Syntax.Warning" Color="#FBBF24" />
+    <SolidColorBrush x:Key="Syntax.Inserted" Color="#6EE7A0" />
+    <SolidColorBrush x:Key="Syntax.Deleted" Color="#F88E8E" />
+    <SolidColorBrush x:Key="Syntax.Meta" Color="#C9A2E6" />
 </ResourceDictionary>

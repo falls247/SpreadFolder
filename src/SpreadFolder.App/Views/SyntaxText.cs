@@ -9,8 +9,8 @@ namespace SpreadFolder.Views;
 /// <summary>
 /// A text preview line in colour: <c>local:SyntaxText.Text</c> and <c>local:SyntaxText.Spans</c> on a
 /// <see cref="TextBlock"/> build its runs (<see cref="SyntaxHighlight.Tokenize"/> made the spans). Without
-/// spans the text is set as it is (no runs). The colours are for the preview's background, which is always
-/// dark (Flyout.Bg), whatever the theme.
+/// spans the text is set as it is (no runs). The colours (Syntax.*) follow the theme,
+/// as the preview's background (Flyout.Bg) does.
 /// </summary>
 public static class SyntaxText
 {
@@ -103,49 +103,10 @@ public static class SyntaxText
         return run;
     }
 
+    /// <summary>The colour of <paramref name="kind"/> in the theme in use (Syntax.* in Themes/Light.xaml and Dark.xaml); null for the text's own colour.</summary>
     public static Brush? BrushOf(SyntaxKind kind) => kind switch
     {
-        SyntaxKind.Keyword => Keyword,
-        SyntaxKind.String => StringBrush,
-        SyntaxKind.Number => Number,
-        SyntaxKind.Comment => Comment,
-        SyntaxKind.Tag => Tag,
-        SyntaxKind.Attribute => Attribute,
-        SyntaxKind.Key => Key,
-        SyntaxKind.Heading => Heading,
-        SyntaxKind.Code => Code,
-        SyntaxKind.Link => Link,
-        SyntaxKind.Date => Date,
-        SyntaxKind.Error => Error,
-        SyntaxKind.Warning => Warning,
-        SyntaxKind.Inserted => Inserted,
-        SyntaxKind.Deleted => Deleted,
-        SyntaxKind.Meta => Meta,
-        _ => null, // Plain, Emphasis: the text's own colour
+        SyntaxKind.Plain or SyntaxKind.Emphasis => null, // the text's own colour
+        _ => ThemeBrushes.Get("Syntax." + kind),
     };
-
-    private static SolidColorBrush Frozen(uint rgb)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
-        brush.Freeze();
-        return brush;
-    }
-
-    // on #0C0F14: each at least 4.5:1
-    private static readonly SolidColorBrush Keyword = Frozen(0x6CA6E8);
-    private static readonly SolidColorBrush StringBrush = Frozen(0xE0A07E);
-    private static readonly SolidColorBrush Number = Frozen(0xB5CEA8);
-    private static readonly SolidColorBrush Comment = Frozen(0x7FA86A);
-    private static readonly SolidColorBrush Tag = Frozen(0x4EC9B0);
-    private static readonly SolidColorBrush Attribute = Frozen(0xDCDCAA);
-    private static readonly SolidColorBrush Key = Frozen(0x9CDCFE);
-    private static readonly SolidColorBrush Heading = Frozen(0x79B8FF);
-    private static readonly SolidColorBrush Code = Frozen(0xD7BA7D);
-    private static readonly SolidColorBrush Link = Frozen(0x4FC1FF);
-    private static readonly SolidColorBrush Date = Frozen(0x4EC9B0);
-    private static readonly SolidColorBrush Error = Frozen(0xF87171);
-    private static readonly SolidColorBrush Warning = Frozen(0xFBBF24);
-    private static readonly SolidColorBrush Inserted = Frozen(0x6EE7A0);
-    private static readonly SolidColorBrush Deleted = Frozen(0xF88E8E);
-    private static readonly SolidColorBrush Meta = Frozen(0xC9A2E6);
 }

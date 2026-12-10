@@ -74,7 +74,8 @@
                         <!--
                           A collapsed pane group (MainViewModel.ToggleGroupCollapsed): its first tab stands for it (the others
                           leave the strip): the folder icon, then each tab's name shortened (short_tab_chars) with the colour of
-                          its pane under it. A name is that tab (click, tooltip); the icon is the group (FolderTabStrip.EndPress).
+                          its pane under it. A name is that tab (click, tooltip, the list of its folder on hover: OnSegmentEnter);
+                          the icon is the group (FolderTabStrip.EndPress).
                         -->
                         <DockPanel x:Name="CollapsedPanel" Margin="10,0,8,0" Visibility="Collapsed" AutomationProperties.Name="{Binding CollapsedTitle}">
                             <TextBlock x:Name="CollapsedGlyph" DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13"
@@ -101,7 +102,8 @@
                                     <DataTemplate DataType="{x:Type vm:TabLayoutViewModel}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock x:Name="Divider" Text=" | " FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}" />
-                                            <Grid x:Name="Segment" Background="Transparent" ToolTip="{Binding MemberToolTip}" ToolTipService.InitialShowDelay="400">
+                                            <Grid x:Name="Segment" Background="Transparent" ToolTip="{Binding MemberToolTip}" ToolTipService.InitialShowDelay="700"
+                                                  MouseEnter="OnSegmentEnter" MouseMove="OnSegmentMove" MouseLeave="OnTabLeave">
                                                 <TextBlock x:Name="SegmentText" Text="{Binding ShortTitle}" FontSize="13" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource Brush.Muted}" />
                                                 <Border x:Name="SegmentLine" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,-5" CornerRadius="1" Background="Transparent" />
@@ -127,6 +129,11 @@
                                             <Trigger SourceName="Segment" Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="SegmentText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
                                             </Trigger>
+                                            <!-- the list of this name's tab is open under the item: as under the pointer, no tooltip over the list -->
+                                            <DataTrigger Binding="{Binding IsHoverHeld}" Value="True">
+                                                <Setter TargetName="SegmentText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                                <Setter TargetName="Segment" Property="ToolTipService.IsEnabled" Value="False" />
+                                            </DataTrigger>
                                             <!-- the tab of the group's active pane -->
                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                 <Setter TargetName="SegmentText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
