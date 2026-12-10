@@ -173,7 +173,7 @@
   </figure>
   <ul>
     <li>表示中のフォルダのパスをドライブから全部表示します。フォルダ名のクリックでそこへ移動します。</li>
-    <li>フォルダ名に止まると中身の一覧が出ます。<b>表示中のフォルダより上のフォルダ名ではフォルダとファイルの両方</b>を出し（ファイルはプレビュー・クリックで開く）、表示中のフォルダ名ではサブフォルダだけを出します。</li>
+    <li>フォルダ名に止まると中身の一覧が出ます。<b>表示中のフォルダより上のフォルダ名ではフォルダとファイルの両方</b>を出し（ファイルはプレビュー・クリックで開く）、表示中のフォルダ名ではサブフォルダだけを出します。並び方は表示中のタブの並べ替えに合わせます。</li>
     <li>空いている所のクリック・<kbd>Ctrl</kbd>+<kbd>L</kbd>・<kbd>Alt</kbd>+<kbd>D</kbd>・<kbd>F4</kbd> で入力欄になります。パスを入れて <kbd>Enter</kbd> で移動、ファイルなら開きます。<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> で WSL のパスに変換してコピーします。</li>
     <li><code>cmd</code>・<code>powershell</code>・<code>wsl</code>・<code>code .</code> などを入れると、表示中のフォルダでそのコマンドを実行します。</li>
   </ul>
@@ -183,7 +183,7 @@
     <tr><th>入力の例</th><th>結果</th></tr>
     <tr><td><code>E:\Dev</code> / <code>cmd</code> / <code>https://example.com</code></td><td>今までどおり移動・実行・ページを開く</td></tr>
     <tr><td><code>今日の天気</code> / <code>wpf listview virtualization</code></td><td>検索エンジンで検索</td></tr>
-    <tr><td><code>? cmd</code>（先頭に <code>?</code>）</td><td>プログラム名でも必ず検索</td></tr>
+    <tr><td><code>? cmd</code>（先頭に <code>?</code>）</td><td>プログラム名でも必ず検索（この設定がオフでも）</td></tr>
     <tr><td><code>C:\ない\パス</code></td><td>検索せず「見つかりません」</td></tr>
   </table>
   <p>検索エンジンは Google（既定）・Bing・Yahoo! JAPAN から選べます。</p>
@@ -232,6 +232,7 @@
     <tr><td>矢印・<kbd>Home</kbd> / <kbd>End</kbd>・<kbd>PageUp</kbd> / <kbd>PageDown</kbd></td><td>項目の移動と選択（<kbd>Shift</kbd> で範囲、<kbd>Ctrl</kbd> で移動だけ）</td></tr>
     <tr><td><kbd>Space</kbd>（フォルダの上）</td><td>中身の一覧</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>1</kbd>〜<kbd>9</kbd></td><td>タブの切り替え</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>新しいタブ（タブ列の ＋ と同じ白紙のページ。アドレス欄にすぐ入力できる）</td></tr>
     <tr><td><kbd>Shift</kbd>+<kbd>F10</kbd> / <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>メニュー / プロパティ</td></tr>
     <tr><td><kbd>F1</kbd>（<kbd>Ctrl</kbd>+<kbd>/</kbd>）</td><td>ショートカットの一覧</td></tr>
   </table>

@@ -43,6 +43,9 @@ public interface IMainView
 {
     void CloseCascade();
 
+    /// <summary>Opens the address bar's edit box once the screen has caught up (a new blank page: ready to type a path).</summary>
+    void BeginAddressEditSoon();
+
     /// <summary>Closes the cascade of a card only: the card grid changed, a list beside a sidebar row is not affected.</summary>
     void CloseCardCascade();
 
@@ -1715,7 +1718,8 @@ public sealed partial class MainViewModel : ObservableObject
         var location = tab.Location;
         string? shown = tab.BannerText is null ? tab.FolderTargetPath : null; // a folder that is not there is no place to start in
         var settings = Settings;
-        if (settings.AddressWebSearch && WebSearchEngines.ForcedQuery(typed) is { } forced)
+        // A leading "?" always searches, even with AddressWebSearch off: no path, URL or command starts with it.
+        if (WebSearchEngines.ForcedQuery(typed) is { } forced)
         {
             leaving?.Invoke();
             await SearchWebAsync(settings, forced);
