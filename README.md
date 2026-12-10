@@ -95,6 +95,8 @@ dotnet run --project src/SpreadFolder.App
 
 設定・登録フォルダ・利用記録・ピン留めなどは `%LOCALAPPDATA%\SpreadFolder\` に保存します。ファイルの一覧と中身は [詳細仕様の「データの置き場所」](docs/specification.md#1-データの置き場所) にあります。
 
+改名前の旧版（0.10.0 まで）のデータは自動では引き継ぎません。両方のアプリを終了してから `tools\migrate-data.ps1` を実行すると、設定・登録・ブックマークなどをコピーできます（[詳細仕様の「データの置き場所」](docs/specification.md#1-データの置き場所)）。
+
 ## 使っているライブラリ
 
 - [PdfPig](https://github.com/UglyToad/PdfPig)（Apache License 2.0）：PDF の本文の読み取り

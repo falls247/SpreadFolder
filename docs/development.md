@@ -214,6 +214,7 @@ tools/make-fixture.ps1        検証用フォルダの作成
 tools/make-feature-fixture.ps1  名前の行数・プレビュー・打鍵検索用のフォルダの作成
 tools/set-clipboard-image.ps1   クリップボードに試験用の画像を置く
 tools/analyze-log.ps1         ログを起動ごとに分けて終わり方を表示
+tools/migrate-data.ps1        改名前の旧版のデータを SpreadFolder のデータフォルダへコピー（利用者向け。詳細仕様 §1）
 build.bat test.bat run.bat build-test-run.bat publish.bat publish-all.bat   よく使う操作（ダブルクリック可）
 docs/                         利用者・開発者向けの資料（本書と詳細仕様）
 dev/docs/codebase_overview.md コードの地図（改修の入口）
