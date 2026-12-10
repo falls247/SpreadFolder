@@ -1419,7 +1419,9 @@ public sealed class CascadeController
         var monitor = MonitorOf(rowRect);
 
         // FoldersOnly narrows only the first list (the crumb's subfolders); deeper lists show files too, like any cascade.
-        var model = new EntryListViewModel(path, target, _services.Icons, foldersOnly: index == 0 && archive is null && _anchorItem is { FoldersOnly: true }, archive);
+        // SortMode (a tab header: the tab's order) applies to every level of the cascade; a zip's list keeps its own order.
+        var model = new EntryListViewModel(path, target, _services.Icons, foldersOnly: index == 0 && archive is null && _anchorItem is { FoldersOnly: true }, archive,
+            sortMode: archive is null ? _anchorItem?.SortMode : null);
         var view = new FlyoutView { DataContext = model };
         double room = monitor.Work.Height; // physical pixels
         if (below)

@@ -5,6 +5,7 @@
 |---|---|
 | [docs/development.md](docs/development.md) | 開発コマンド（BAT、dotnet、配布用の exe の作り方、検証用フォルダ）とエラー対応 |
 | [docs/specification.md](docs/specification.md) | 詳細仕様：操作、各機能の挙動、設定、`settings.json` などのデータファイル、実装メモ |
+| [docs/manual/index.html](docs/manual/index.html) | 利用者向けのマニュアル（スクリーンショットは `docs/manual/images/`） |
 | [dev/docs/codebase_overview.md](dev/docs/codebase_overview.md) | コードの地図。改修するときの入口 |
 
 ### 最初に読むもの
@@ -19,7 +20,7 @@
 - overview の構成：位置づけ → 全体像（層・依存方向）→ ファイルマップ → 処理の流れ（メンバー名で追う）→ スレッド規約 → 改修レシピ（表：やりたいこと | 触る場所（順に） | 注意・テスト）→ テスト対応表 → 落とし穴 → 調べ方 → 更新ルール。行番号は書かない。
 - 次を変えたら同じコミットで overview を更新する：ファイル・クラスの追加 / 削除 / 改名、処理の流れ・スレッド規約・永続化の変更、改修レシピの手順、テストの追加。実装と食い違ったら実装を正とし、文書を直す。
 - overview にはコードから読み取れない事項（意図・不変条件・落とし穴・手順・守ること）を優先して書き、読めば分かる内容（クラス一覧など）を増やさない。
-- 利用者から見える挙動・設定・データファイルを変えたら、`docs/specification.md` の該当節も更新する（設定を足したら「settings.json」のキー表と「設定」の表も）。機能を追加・削除したら README.md の「主な機能」も直す。
+- 利用者から見える挙動・設定・データファイルを変えたら、`docs/specification.md` の該当節も更新する（設定を足したら「settings.json」のキー表と「設定」の表も）。機能を追加・削除したら README.md の「主な機能」と `docs/manual/index.html` の該当節も直す。
 - BAT・`tools/*.ps1`・ビルドや発行の手順を変えたら、`docs/development.md`（コマンド集とエラー対応）も更新する。
 
 ### よく使うコマンド

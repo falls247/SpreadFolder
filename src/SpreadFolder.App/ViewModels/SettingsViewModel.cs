@@ -52,6 +52,41 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _openWebPagesInApp;
 
+    /// <summary>アドレスバーでWEB検索 (<see cref="AppSettings.AddressWebSearch"/>).</summary>
+    [ObservableProperty]
+    private bool _addressWebSearch;
+
+    /// <summary>The engine of アドレスバーでWEB検索. The three switches below show and set it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearchGoogle), nameof(IsSearchBing), nameof(IsSearchYahoo))]
+    private WebSearchEngine _webSearchEngine;
+
+    public bool IsSearchGoogle
+    {
+        get => WebSearchEngine == WebSearchEngine.Google;
+        set => SelectSearchEngine(value, WebSearchEngine.Google);
+    }
+
+    public bool IsSearchBing
+    {
+        get => WebSearchEngine == WebSearchEngine.Bing;
+        set => SelectSearchEngine(value, WebSearchEngine.Bing);
+    }
+
+    public bool IsSearchYahoo
+    {
+        get => WebSearchEngine == WebSearchEngine.Yahoo;
+        set => SelectSearchEngine(value, WebSearchEngine.Yahoo);
+    }
+
+    private void SelectSearchEngine(bool selected, WebSearchEngine engine)
+    {
+        if (selected)
+        {
+            WebSearchEngine = engine;
+        }
+    }
+
     /// <summary>常駐モード: ログオン時に起動 (<see cref="AppSettings.StartAtLogin"/>).</summary>
     [ObservableProperty]
     private bool _startAtLogin;
@@ -210,6 +245,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _openExplorerInNewTab = settings.OpenExplorerInNewTab;
         _openOnDoubleClick = settings.OpenOnDoubleClick;
         _openWebPagesInApp = settings.OpenWebPagesInApp;
+        _addressWebSearch = settings.AddressWebSearch;
+        _webSearchEngine = WebSearchEngines.FromSetting(settings.WebSearchEngine);
         _startAtLogin = settings.StartAtLogin;
         _keepRunningOnClose = settings.KeepRunningOnClose;
         _searchRecursive = settings.SearchesRecursively;
@@ -541,6 +578,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.OpenExplorerInNewTab = OpenExplorerInNewTab;
         settings.OpenOnDoubleClick = OpenOnDoubleClick;
         settings.OpenWebPagesInApp = OpenWebPagesInApp;
+        settings.AddressWebSearch = AddressWebSearch;
+        settings.WebSearchEngine = WebSearchEngines.ToSetting(WebSearchEngine);
         settings.StartAtLogin = StartAtLogin;
         settings.KeepRunningOnClose = KeepRunningOnClose;
         settings.SearchScope = SearchRecursive ? AppSettings.SearchScopeRecursive : AppSettings.SearchScopeFolder;

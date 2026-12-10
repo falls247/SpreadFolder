@@ -168,6 +168,51 @@ public static class ShellActions
         return null;
     }
 
+    /// <summary>
+    /// The shell would start <paramref name="name"/> (a command typed in the address bar): a terminal, a program
+    /// with a path that is there, a name with a protocol (<c>ms-settings:</c>), or a name found by
+    /// <see cref="FindProgram"/> as typed or with an extension of PATHEXT. False tells アドレスバーでWEB検索 the
+    /// text is a search, not a command. Blocking I/O: run off the UI thread.
+    /// </summary>
+    public static bool CanFindProgram(string name, string excludedFolder)
+    {
+        if (name.Length == 0)
+        {
+            return false;
+        }
+
+        if (TerminalCommand.KindOf(name) != TerminalKind.None || name.Contains(':') && !PathTools.IsFullyQualified(name))
+        {
+            return true;
+        }
+
+        if (PathTools.IsFullyQualified(name))
+        {
+            return File.Exists(name);
+        }
+
+        if (name.IndexOfAny(['\\', '/']) >= 0)
+        {
+            return false; // a relative path the address bar did not find below the shown folder
+        }
+
+        if (Path.HasExtension(name) && FindProgram(name, excludedFolder) is not null)
+        {
+            return true;
+        }
+
+        string extensions = Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD";
+        foreach (string ext in extensions.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (FindProgram(name + ext, excludedFolder) is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static bool CopyPath(string path)
     {
         for (int attempt = 0; attempt < 5; attempt++)

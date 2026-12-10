@@ -135,7 +135,11 @@ public sealed partial class BreadcrumbItem : ObservableObject, ICascadeAnchor
 
     public bool OpensBelow => true;
 
-    public bool FoldersOnly => true;
+    /// <summary>
+    /// Only the shown folder's crumb lists its subfolders alone (its files are already on screen); a crumb above it
+    /// lists files too, so a file next to the path can be opened or previewed from the bar.
+    /// </summary>
+    public bool FoldersOnly => IsLast;
 
     /// <summary>Shows the same as <paramref name="other"/> (the bar keeps its crumbs, and so the list under one, when a reload builds the same path).</summary>
     public bool SameAs(BreadcrumbItem other) =>

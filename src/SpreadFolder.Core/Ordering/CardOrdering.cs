@@ -1,3 +1,4 @@
+using SpreadFolder.Core.Infrastructure;
 using SpreadFolder.Core.Paths;
 
 namespace SpreadFolder.Core.Ordering;
@@ -156,6 +157,28 @@ public static class CardOrdering
     /// </summary>
     public static IComparer<T> InsideFolder<T>(CardSortMode mode, Func<T, bool> isFolder, IComparer<T> inner) =>
         CardSortModes.IsByModified(mode) ? inner : FoldersFirst(isFolder, inner, foldersLast: CardSortModes.IsDescending(mode));
+
+    /// <summary>
+    /// The entries of a folder listing in the order a tab with <paramref name="mode"/> shows the same folder
+    /// (<see cref="InsideFolder"/>: folders and files as Explorer orders them). <see cref="CardSortMode.Manual"/>
+    /// keeps the listing's order. Used by the list under a tab header, so it matches the tab's own order.
+    /// </summary>
+    public static IReadOnlyList<FsEntry> SortEntries(IReadOnlyList<FsEntry> entries, CardSortMode mode)
+    {
+        var comparer = ComparerFor<FsEntry>(
+            mode,
+            e => e.Name,
+            e => KnownTime(e.LastWriteTimeUtc),
+            e => e.IsDirectory ? null : e.Length,
+            e => e.IsDirectory ? string.Empty : PathTools.ExtensionOf(e.Name));
+        if (comparer is null || entries.Count < 2)
+        {
+            return entries;
+        }
+
+        // OrderBy is stable (List.Sort is not): equal entries keep the listing's order.
+        return entries.OrderBy(e => e, InsideFolder(mode, e => e.IsDirectory, comparer)).ToList();
+    }
 
     /// <summary>Null for an unset time stamp (<c>default</c>, or at/before 1601-01-01 as the file system reports for "none").</summary>
     public static DateTime? KnownTime(DateTime utc) => utc <= FileTimeEpoch ? null : utc;

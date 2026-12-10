@@ -1714,6 +1714,14 @@ public sealed partial class MainViewModel : ObservableObject
         var tab = ActivePane; // the placeholder too (no tab, an empty pane): nothing in it moves, see AddressLocation
         var location = tab.Location;
         string? shown = tab.BannerText is null ? tab.FolderTargetPath : null; // a folder that is not there is no place to start in
+        var settings = Settings;
+        if (settings.AddressWebSearch && WebSearchEngines.ForcedQuery(typed) is { } forced)
+        {
+            leaving?.Invoke();
+            await SearchWebAsync(settings, forced);
+            return true;
+        }
+
         if (NetworkPlaceOf(typed) is { } place)
         {
             // ネットワーク and a computer (\\server) are no folders the file system can check: opened as they are.
@@ -1743,6 +1751,13 @@ public sealed partial class MainViewModel : ObservableObject
             return true; // given up (Esc) or the user went elsewhere meanwhile: what was typed is not wanted here any more
         }
 
+        if (settings.AddressWebSearch && await IsWebQueryAsync(typed, target, shown))
+        {
+            leaving?.Invoke();
+            await SearchWebAsync(settings, typed.Trim());
+            return true;
+        }
+
         switch (target.Action)
         {
             case AddressAction.None:
@@ -1765,6 +1780,32 @@ public sealed partial class MainViewModel : ObservableObject
             default:
                 return await RunFromAddressAsync(target, shown);
         }
+    }
+
+    /// <summary>
+    /// アドレスバーでWEB検索: what was typed is a search rather than a place or a command: a name not found as a
+    /// relative path (not a typed absolute path: that stays 見つかりません), or a command whose program the shell
+    /// would not find (<see cref="ShellActions.CanFindProgram"/>).
+    /// </summary>
+    private static async Task<bool> IsWebQueryAsync(string typed, AddressTarget target, string? shown)
+    {
+        switch (target.Action)
+        {
+            case AddressAction.NotFound:
+                return !PathTools.IsFullyQualified(PathTools.CleanInput(typed.Trim()));
+            case AddressAction.Run when target.Program is { } program:
+                string folder = shown ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                return !await Task.Run(() => ShellActions.CanFindProgram(program, folder));
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Shows the results of <paramref name="query"/> on the engine of the settings (in the shown browser tab, or a new one).</summary>
+    private async Task SearchWebAsync(AppSettings settings, string query)
+    {
+        var engine = WebSearchEngines.FromSetting(settings.WebSearchEngine);
+        await BrowseAsync(WebSearchEngines.QueryUrl(engine, query));
     }
 
     /// <summary>「ネットワーク」 (or Explorer's name of it), <c>\\server</c> and 「ごみ箱」 typed in the address bar, as the place to open; null for anything else.</summary>

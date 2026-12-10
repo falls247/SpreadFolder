@@ -51,9 +51,9 @@ SpreadFolder をビルド・テスト・起動し、配布用の exe を作る�
 | `test.bat [追加の引数]` | Core のテスト（例：`test.bat --filter Ranking`） |
 | `run.bat [アプリへの引数]` | Debug ビルドして起動（例：`run.bat --data-dir E:\tmp\data`） |
 | `build-test-run.bat [アプリへの引数]` | ソリューションを Debug ビルド → Core のテスト → 起動 を続けて実行。失敗した段階で止まる（引数は `run.bat` と同じ。例：`build-test-run.bat --data-dir E:\tmp\data`） |
-| `publish.bat` | 配布用の single-file exe（.NET 同梱・圧縮、約 65 MB）を作り、`dist\SpreadFolder.exe` にコピー |
-| `publish.bat uncompressed` | .NET 同梱・圧縮なしの single-file exe（約 145 MB）を作り、`dist\uncompressed\SpreadFolder.exe` にコピー。起動直後のメモリが圧縮版より少ない |
-| `publish.bat framework` | .NET を同梱しない single-file exe（約 3.5 MB）を作り、`dist\framework-dependent\SpreadFolder.exe` にコピー。使う PC に .NET 10 デスクトップ ランタイム（x64）が必要（入っていないと起動時にダウンロードを促す画面が出て起動しない） |
+| `publish.bat` | 配布用の single-file exe（.NET 同梱・圧縮、約 73 MB）を作り、`dist\SpreadFolder.exe` にコピー |
+| `publish.bat uncompressed` | .NET 同梱・圧縮なしの single-file exe（約 164 MB）を作り、`dist\uncompressed\SpreadFolder.exe` にコピー。起動直後のメモリが圧縮版より少ない |
+| `publish.bat framework` | .NET を同梱しない single-file exe（約 17 MB）を作り、`dist\framework-dependent\SpreadFolder.exe` にコピー。使う PC に .NET 10 デスクトップ ランタイム（x64）が必要（入っていないと起動時にダウンロードを促す画面が出て起動しない） |
 | `publish-all.bat` | 上の 3 種類（圧縮・圧縮なし・framework）を続けて作る（`publish.bat all` と同じ）。失敗したところで止まり、残りは作らない。1 分ほどかかる |
 
 - ダブルクリックしたときは、最後に「Enter キーで閉じます」で止まるので結果を読めます（`run.bat` / `build-test-run.bat` が成功したときはアプリが出るので止まりません）。ターミナルから実行したときは止まりません。
@@ -101,10 +101,10 @@ dotnet run --project src/SpreadFolder.App -- --data-dir E:\tmp\spreadfolder-data
 dotnet publish src/SpreadFolder.App -c Release -r win-x64 -p:SelfContained=true -p:PublishSingleFile=true
 ```
 
-出力は `src\SpreadFolder.App\bin\Release\net10.0-windows\win-x64\publish\SpreadFolder.exe` の **1 ファイルだけ**です（約 65 MB）。`publish.bat` を使うと、同じものが `dist\SpreadFolder.exe` にもコピーされます。
-ReadyToRun（事前コンパイル）を有効にしてあり、起動を速くしています。.NET を同梱する（self-contained）ときは exe の中身を圧縮しています（`EnableCompressionInSingleFile`）。圧縮しない exe（約 145 MB）は `-p:EnableCompressionInSingleFile=false` を足すと作れます（`publish.bat uncompressed` と同じ）。
+出力は `src\SpreadFolder.App\bin\Release\net10.0-windows\win-x64\publish\SpreadFolder.exe` の **1 ファイルだけ**です（約 73 MB）。`publish.bat` を使うと、同じものが `dist\SpreadFolder.exe` にもコピーされます。
+ReadyToRun（事前コンパイル）を有効にしてあり、起動を速くしています。.NET を同梱する（self-contained）ときは exe の中身を圧縮しています（`EnableCompressionInSingleFile`）。圧縮しない exe（約 164 MB）は `-p:EnableCompressionInSingleFile=false` を足すと作れます（`publish.bat uncompressed` と同じ）。
 
-.NET を同梱しない小さい exe（約 3.5 MB）は `-p:SelfContained=false` で作れます（`publish.bat framework` と同じ）。使う PC に .NET 10 デスクトップ ランタイム（x64）が必要です。
+.NET を同梱しない小さい exe（約 17 MB）は `-p:SelfContained=false` で作れます（`publish.bat framework` と同じ）。使う PC に .NET 10 デスクトップ ランタイム（x64）が必要です。
 
 - `--self-contained false` ではなく `-p:SelfContained=false` を使ってください。この環境（.NET SDK 10）では `--self-contained false` を付けても .NET が同梱され、約 150 MB になりました（[7.5](#75-net-を同梱しないはずの-exe-が約-150-mb-になる)）。
 - self-contained と framework-dependent を続けて作っても大丈夫です。ReadyToRun の作り方が 2 つで違う（self-contained は .NET ごと 1 つにまとめる composite）ため、切り替えたときは事前コンパイルをやり直します（ログに `ReadyToRun: mode changed ... recompiling.` と出ます。self-contained へ戻すときは 45 秒ほど）。以前は切り替えても作り直さず、`publish.bat` の直後の `publish.bat framework` が起動直後に必ず落ちる exe を作っていました（[7.3](#73-framework-版の-exe-が起動直後に落ちる0xc0000602)）。

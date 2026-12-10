@@ -205,6 +205,17 @@
                     <CheckBox Content="Web ページはこのアプリで開く" IsChecked="{Binding OpenWebPagesInApp}" />
                     <TextBlock Text="オンにすると、インターネット ショートカット（.url。http / https のページ）と HTML ファイル（.html / .htm）を、既定のブラウザではなくこのアプリのタブ（Web ページのタブ）で開きます。オフでも、右クリックの「このアプリのタブブラウザで開く」でタブで開けます。"
                                Style="{StaticResource Help}" Margin="20,0,0,0" />
+                    <CheckBox Content="アドレスバーでWEB検索" IsChecked="{Binding AddressWebSearch}" />
+                    <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3" Margin="20,4,0,0" Background="{DynamicResource Brush.Surface2}"
+                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" IsEnabled="{Binding AddressWebSearch}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="SearchEngine" Content="Google" IsChecked="{Binding IsSearchGoogle}" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="SearchEngine" Content="Bing" IsChecked="{Binding IsSearchBing}" Margin="3,0,0,0" />
+                            <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="SearchEngine" Content="Yahoo! JAPAN" IsChecked="{Binding IsSearchYahoo}" Margin="3,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="オンにすると、アドレスバーに入力した文字がフォルダ・ファイル・Web アドレス・見つかるプログラムのどれでもないとき、選んだ検索エンジンで検索し、結果を Web ページのタブで開きます。先頭に「?」を付けると（例：? cmd）、プログラム名でも必ず検索します。オフのときは従来どおりコマンドとして実行します。"
+                               Style="{StaticResource Help}" Margin="20,0,0,0" />
                     <CheckBox Content="実行形式を開く前に確認する" IsChecked="{Binding ConfirmExecutables}" />
                     <TextBlock Text="「ダブルクリックで開く」がオンのときは、カード・詳細表示の行のダブルクリックでは確認しません（Enter、右クリックの「開く」、中身の一覧・プレビューのクリック、アドレス欄では確認します）。"
                                Style="{StaticResource Help}" Margin="20,0,0,0" />
