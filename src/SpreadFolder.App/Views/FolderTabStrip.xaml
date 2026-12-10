@@ -1,0 +1,339 @@
+<UserControl x:Class="SpreadFolder.Views.FolderTabStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:SpreadFolder.Views"
+             xmlns:vm="clr-namespace:SpreadFolder.ViewModels"
+             Focusable="False">
+    <!-- The tab strip: every open tab, of any kind. Like Explorer's tabs: click to show, × or middle
+         click to close, drag to move. 最近の履歴 / よく使う項目 carry their own icon and the accent
+         colour (Brush.Accent); folder tabs the folder colour (Brush.Folder). -->
+    <UserControl.Resources>
+        <!-- ◀ / ▶ of the strip (like Excel's sheet tabs): repeats while held -->
+        <Style x:Key="Btn.TabScroll" TargetType="{x:Type RepeatButton}">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Muted}" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Icons}" />
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Delay" Value="350" />
+            <Setter Property="Interval" Value="120" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RepeatButton}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Surface3}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel>
+    <!-- Shown only while the tabs do not fit (UpdateArrows). No scroll bar: the wheel (vertical or horizontal) scrolls too. -->
+    <StackPanel x:Name="Arrows" DockPanel.Dock="Left" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,4,0">
+        <RepeatButton x:Name="LeftArrow" Style="{StaticResource Btn.TabScroll}" Content="&#xEDD9;" ToolTip="左のタブを表示" AutomationProperties.Name="左のタブを表示" />
+        <RepeatButton x:Name="RightArrow" Style="{StaticResource Btn.TabScroll}" Content="&#xEDDA;" ToolTip="右のタブを表示" AutomationProperties.Name="右のタブを表示" />
+    </StackPanel>
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Orientation="Horizontal">
+        <ItemsControl x:Name="Tabs" ItemsSource="{Binding Tabs}" Focusable="False" Background="Transparent">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:TabLayoutViewModel}">
+                    <Grid x:Name="Tab" Height="38" MinWidth="76" MaxWidth="200" Margin="0,0,1,0" Background="Transparent" Cursor="Hand"
+                          ToolTip="{Binding StripToolTip}" ToolTipService.InitialShowDelay="700"
+                          MouseEnter="OnTabEnter" MouseMove="OnTabMove" MouseLeave="OnTabLeave">
+                        <Border x:Name="Chip" Margin="0,5,0,5" CornerRadius="7" Background="Transparent" />
+                        <DockPanel x:Name="TabContent" Margin="10,0,4,0">
+                            <!-- ToolTip from the triggers below: Ctrl + W closes only the shown tab, so only its × names it -->
+                            <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Btn.TabClose}" AutomationProperties.Name="タブを閉じる"
+                                    Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                    CommandParameter="{Binding}" />
+                            <TextBlock x:Name="Glyph" DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13"
+                                       VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Brush.Folder}" />
+                            <TextBlock x:Name="TitleText" Text="{Binding StripTitle}" FontSize="13" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" Margin="0,0,4,0" Foreground="{DynamicResource Brush.Muted}" />
+                        </DockPanel>
+                        <!--
+                          A collapsed pane group (MainViewModel.ToggleGroupCollapsed): its first tab stands for it (the others
+                          leave the strip): the folder icon, then each tab's name shortened (short_tab_chars) with the colour of
+                          its pane under it. A name is that tab (click, tooltip); the icon is the group (FolderTabStrip.EndPress).
+                        -->
+                        <DockPanel x:Name="CollapsedPanel" Margin="10,0,8,0" Visibility="Collapsed" AutomationProperties.Name="{Binding CollapsedTitle}">
+                            <TextBlock x:Name="CollapsedGlyph" DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13"
+                                       Background="Transparent" VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Brush.Folder}"
+                                       ToolTipService.InitialShowDelay="400">
+                                <TextBlock.ToolTip>
+                                    <ItemsControl ItemsSource="{Binding CollapsedMembers}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:TabLayoutViewModel}">
+                                                <TextBlock Text="{Binding MemberToolTip}" Margin="0,1" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </TextBlock.ToolTip>
+                            </TextBlock>
+                            <ItemsControl x:Name="Segments" ItemsSource="{Binding CollapsedMembers}" Focusable="False" VerticalAlignment="Center"
+                                          Visibility="{Binding ShowsShortNames, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:TabLayoutViewModel}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="Divider" Text=" | " FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}" />
+                                            <Grid x:Name="Segment" Background="Transparent" ToolTip="{Binding MemberToolTip}" ToolTipService.InitialShowDelay="400">
+                                                <TextBlock x:Name="SegmentText" Text="{Binding ShortTitle}" FontSize="13" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Brush.Muted}" />
+                                                <Border x:Name="SegmentLine" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,-5" CornerRadius="1" Background="Transparent" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <!-- the first name has no bar before it -->
+                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
+                                                <Setter TargetName="Divider" Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaneSlot}" Value="0">
+                                                <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane0Strong}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaneSlot}" Value="1">
+                                                <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane1Strong}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaneSlot}" Value="2">
+                                                <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane2Strong}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaneSlot}" Value="3">
+                                                <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane3Strong}" />
+                                            </DataTrigger>
+                                            <Trigger SourceName="Segment" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="SegmentText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                            </Trigger>
+                                            <!-- the tab of the group's active pane -->
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter TargetName="SegmentText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                                <Setter TargetName="SegmentText" Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
+                        <Border x:Name="Line" Height="3" VerticalAlignment="Bottom" CornerRadius="2" Margin="8,0"
+                                Background="{DynamicResource Brush.Folder}" Visibility="Hidden" />
+                        <!-- a pane group: one bar over its tabs (bridging the gap to the next tab of the group); dragged, it moves the whole group (FolderTabStrip) -->
+                        <Grid x:Name="GroupHandle" Height="7" VerticalAlignment="Top" Margin="0,0,-1,0" Background="Transparent" Cursor="SizeAll"
+                              Visibility="Hidden" ToolTip="クリックで折りたたむ・ドラッグでグループごと移動" ToolTipService.InitialShowDelay="700">
+                            <Border x:Name="GroupBar" Height="2" VerticalAlignment="Top" Margin="0,1,0,0" CornerRadius="1"
+                                    Background="{DynamicResource Brush.Border}" />
+                        </Grid>
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <!-- fixed tabs: their icon, the accent colour -->
+                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:TabKind.Recent}">
+                            <Setter TargetName="Glyph" Property="Text" Value="&#xE81C;" />
+                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Accent}" />
+                        </DataTrigger>
+                        <!-- ごみ箱 and the deleted folders in it: the waste basket (as its sidebar row), in the accent colour as 最近の履歴 -->
+                        <DataTrigger Binding="{Binding IsRecycleBin}" Value="True">
+                            <Setter TargetName="Glyph" Property="Text" Value="&#xE74D;" />
+                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                        </DataTrigger>
+                        <!-- a browser tab: the globe -->
+                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:TabKind.Browser}">
+                            <Setter TargetName="Glyph" Property="Text" Value="&#xE774;" />
+                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Accent}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:TabKind.Frequent}">
+                            <Setter TargetName="Glyph" Property="Text" Value="&#xE734;" />
+                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Accent}" />
+                        </DataTrigger>
+                        <Trigger SourceName="Tab" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Surface3}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </Trigger>
+                        <!-- the list under a tab that is not shown is open: highlighted as under the pointer, no tooltip over the list -->
+                        <DataTrigger Binding="{Binding IsHoverHeld}" Value="True">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Surface3}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                            <Setter TargetName="Tab" Property="ToolTipService.IsEnabled" Value="False" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="False">
+                            <Setter TargetName="CloseButton" Property="ToolTip" Value="タブを閉じる（中クリックでも閉じます）" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="CloseButton" Property="ToolTip" Value="{views:ShortcutTip Text=タブを閉じる, Id=CloseTab, Tail=。中クリックでも閉じます}" />
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.FolderSoft}" />
+                            <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                            <Setter TargetName="TitleText" Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                        <!-- after the trigger above: a selected fixed tab is filled with the accent colour -->
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsSelected}" Value="True" />
+                                <Condition Binding="{Binding IsFolderTab}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                        </MultiDataTrigger>
+                        <!-- a tab of a pane group has the colour of its pane (PaneView), selected or not -->
+                        <DataTrigger Binding="{Binding PaneSlot}" Value="0">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane0}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane0Strong}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PaneSlot}" Value="1">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane1}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane1Strong}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PaneSlot}" Value="2">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane2}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane2Strong}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PaneSlot}" Value="3">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane3}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane3Strong}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </DataTrigger>
+                        <!-- pane groups: a bar over the group (accent while it is on screen), a gap at its ends, and paler colours while it is not on screen -->
+                        <DataTrigger Binding="{Binding IsGrouped}" Value="True">
+                            <Setter TargetName="GroupHandle" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <!-- thick over the whole group while the pointer is on its bar or it is dragged by it (FolderTabStrip.UpdateHotGroup) -->
+                        <DataTrigger Binding="{Binding IsGroupBarHot}" Value="True">
+                            <Setter TargetName="GroupBar" Property="Height" Value="4" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsOnScreen}" Value="True">
+                            <Setter TargetName="GroupBar" Property="Background" Value="{DynamicResource Brush.Accent}" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsGrouped}" Value="True" />
+                                <Condition Binding="{Binding IsOnScreen}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Chip" Property="Opacity" Value="0.55" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding IsGroupStart}" Value="True">
+                            <Setter TargetName="Tab" Property="Margin" Value="4,0,1,0" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsGroupEnd}" Value="True">
+                            <Setter TargetName="Tab" Property="Margin" Value="0,0,5,0" />
+                            <Setter TargetName="GroupHandle" Property="Margin" Value="0" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsGroupStart}" Value="True" />
+                                <Condition Binding="{Binding IsGroupEnd}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Tab" Property="Margin" Value="4,0,5,0" />
+                        </MultiDataTrigger>
+                        <!-- after the triggers above (they set the same properties): 短縮表示: narrower than a full tab, × only on the shown one; short_tab_chars 0: the icon only -->
+                        <DataTrigger Binding="{Binding IsTitleShort}" Value="True">
+                            <Setter TargetName="Tab" Property="MinWidth" Value="0" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsTitleShort}" Value="True" />
+                                <Condition Binding="{Binding IsSelected}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding IsTitleHidden}" Value="True">
+                            <Setter TargetName="TitleText" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Glyph" Property="Margin" Value="0,0,4,0" />
+                        </DataTrigger>
+                        <!-- a collapsed pane group: the other tabs leave the strip (no width); the first shows the group -->
+                        <DataTrigger Binding="{Binding IsCollapsedHidden}" Value="True">
+                            <Setter TargetName="Tab" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsCollapsedHead}" Value="True">
+                            <Setter TargetName="TabContent" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="CollapsedPanel" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Tab" Property="Margin" Value="4,0,5,0" />
+                            <Setter TargetName="Tab" Property="MinWidth" Value="0" />
+                            <Setter TargetName="Tab" Property="MaxWidth" Value="Infinity" />
+                            <Setter TargetName="Tab" Property="ToolTip" Value="{x:Null}" />
+                            <Setter TargetName="GroupHandle" Property="Margin" Value="0" />
+                            <Setter TargetName="GroupHandle" Property="ToolTip" Value="クリックで展開・ドラッグでグループごと移動" />
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Surface2}" />
+                            <Setter TargetName="Line" Property="Visibility" Value="Hidden" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsCollapsedHead}" Value="True" />
+                                <Condition Binding="{Binding IsMouseOver, ElementName=Tab}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Surface3}" />
+                        </MultiDataTrigger>
+                        <!-- the group is on screen: the accent line under its item -->
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsCollapsedHead}" Value="True" />
+                                <Condition Binding="{Binding IsOnScreen}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Accent}" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsCollapsedHead}" Value="True" />
+                                <Condition Binding="{Binding ShowsShortNames}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="CollapsedGlyph" Property="Margin" Value="0" />
+                        </MultiDataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <!--
+          The blank page of ＋ while it is shown (MainViewModel.IsBlankPane): a tab of its own, drawn as the
+          selected folder tab, after the strip's tabs. It is no tab of Tabs (an empty pane's stand-in never
+          is): it does not move, and it goes once another tab is shown. × (and a middle click) close the
+          blank page as 「このペインを閉じる」 does: back to the tab shown before it.
+        -->
+        <Grid x:Name="BlankTab" Height="38" MinWidth="76" MaxWidth="200" Margin="0,0,1,0" Background="Transparent"
+              Visibility="{Binding IsBlankPane, Converter={StaticResource BoolToVis}}"
+              ToolTip="空のペイン（次に選んだタブ・フォルダをここに表示します）" ToolTipService.InitialShowDelay="700">
+            <Border Margin="0,5,0,5" CornerRadius="7" Background="{DynamicResource Brush.FolderSoft}" />
+            <DockPanel Margin="10,0,4,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.TabClose}" Command="{Binding CloseActivePaneCommand}"
+                        AutomationProperties.Name="空のペインを閉じる"
+                        ToolTip="{views:ShortcutTip Text=空のペインを閉じる, Id=CloseTab, Tail=。中クリックでも閉じます}" />
+                <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13"
+                           VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Brush.Folder}" />
+                <TextBlock Text="空のペイン" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" Margin="0,0,4,0" Foreground="{DynamicResource Brush.Text}" />
+            </DockPanel>
+            <Border Height="3" VerticalAlignment="Bottom" CornerRadius="2" Margin="8,0" Background="{DynamicResource Brush.Folder}" />
+        </Grid>
+        <!-- ＋: a blank page of one empty pane (MainViewModel.AddEmptyPane), right after the last tab -->
+        <Button x:Name="AddPaneButton" Style="{StaticResource Btn.Icon}" Width="30" Height="30" Margin="2,0,0,0" FontSize="12"
+                VerticalAlignment="Center" Content="&#xE710;" AutomationProperties.Name="空のペインを開く" Command="{Binding AddEmptyPaneCommand}" IsEnabled="{Binding CanAddBlankPane}"
+                ToolTip="空のペインを開く（次に選んだタブ・フォルダを 1 つだけで表示）" ToolTipService.ShowOnDisabled="True" />
+        </StackPanel>
+    </ScrollViewer>
+    </DockPanel>
+</UserControl>

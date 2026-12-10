@@ -1,0 +1,100 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>SpreadFolder</RootNamespace>
+    <!-- Program.Main: a second launch signals the first one before WPF starts (overview §1.2). -->
+    <StartupObject>SpreadFolder.Program</StartupObject>
+    <AssemblyName>SpreadFolder</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\SpreadFolder.ico</ApplicationIcon>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Precompiled code: the window must appear within 1.5 s (§16). -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType>embedded</DebugType>
+    <!-- The exe alone: no IntelliSense XML of the WebView2 package beside it. -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <!-- Compressed bundle (about 145 MB -> 65 MB). The SDK can compress only a self-contained bundle. -->
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+
+  <!--
+    Stale ReadyToRun output after switching between self-contained and framework-dependent publish.
+    Cause (SDK 10.0.112, Microsoft.NET.CrossGen.targets):
+      - A self-contained single-file publish compiles R2R in composite mode: one SpreadFolder.r2r.dll holds the
+        native code, and SpreadFolder.dll / SpreadFolder.Core.dll / CommunityToolkit.Mvvm.dll become component stubs
+        that point to it. A framework-dependent publish compiles non-composite (each dll has its own code).
+      - Both write the same folder, $(IntermediateOutputPath)R2R, and _CreateR2RImages is skipped when those
+        files are newer than the IL. The mode is not one of its inputs.
+      - So `publish.bat framework` right after `publish.bat` (no source change) bundled the component stubs
+        without SpreadFolder.r2r.dll. coreclr cannot find the owner composite image and fails fast while loading
+        SpreadFolder.dll: 0xc0000602 in coreclr.dll, before app.log is written. DOTNET_ReadyToRun=0 and
+        PublishReadyToRun=false hide it because the stubs are then never used.
+    Fix: remember the mode; when it differs from the last R2R compile (or is unknown), delete the R2R output so
+    _CreateR2RImages compiles again. Depends on the SDK's internal names (_CreateR2RImages, _ReadyToRunOutputPath);
+    if they change, this target stops running, so check again after an SDK upgrade (overview §7).
+  -->
+  <Target Name="SpreadFolderInvalidateR2ROnModeChange"
+          BeforeTargets="_CreateR2RImages"
+          Condition="'$(PublishReadyToRun)' == 'true' and '$(_ReadyToRunOutputPath)' != ''">
+    <PropertyGroup>
+      <_SpreadFolderR2RModeFile>$(IntermediateOutputPath)SpreadFolder.r2r-mode.txt</_SpreadFolderR2RModeFile>
+      <!-- ',' not ';': WriteLinesToFile would split on ';' and the read-back would never match. -->
+      <_SpreadFolderR2RMode>SelfContained=$(SelfContained),Composite=$(PublishReadyToRunComposite)</_SpreadFolderR2RMode>
+      <_SpreadFolderR2RLastMode Condition="Exists('$(_SpreadFolderR2RModeFile)')">$([System.IO.File]::ReadAllText('$(_SpreadFolderR2RModeFile)').Trim())</_SpreadFolderR2RLastMode>
+    </PropertyGroup>
+    <Message Importance="high"
+             Condition="'$(_SpreadFolderR2RLastMode)' != '$(_SpreadFolderR2RMode)'"
+             Text="ReadyToRun: mode changed ('$(_SpreadFolderR2RLastMode)' -> '$(_SpreadFolderR2RMode)'); recompiling." />
+    <RemoveDir Condition="'$(_SpreadFolderR2RLastMode)' != '$(_SpreadFolderR2RMode)'" Directories="$(_ReadyToRunOutputPath)" />
+    <MakeDir Directories="$(_ReadyToRunOutputPath)" />
+    <WriteLinesToFile File="$(_SpreadFolderR2RModeFile)" Lines="$(_SpreadFolderR2RMode)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <FileWrites Include="$(_SpreadFolderR2RModeFile)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    配布の種類（このアプリについて、AppBuildInfo）: written to SpreadFolder.runtimeconfig.json, read with
+    AppContext.GetData. Not an assembly attribute: the IL stays the same for both self-contained exes, so they
+    still share the composite ReadyToRun output (tools\dev.ps1 publish all). The SDK hashes these options into
+    the runtimeconfig inputs, so switching the kind regenerates the file. No value: a dotnet build / run.
+  -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <SpreadFolderDistribution Condition="'$(SelfContained)' == 'true' and '$(EnableCompressionInSingleFile)' == 'true'">self-contained-compressed</SpreadFolderDistribution>
+    <SpreadFolderDistribution Condition="'$(SelfContained)' == 'true' and '$(EnableCompressionInSingleFile)' != 'true'">self-contained-uncompressed</SpreadFolderDistribution>
+    <SpreadFolderDistribution Condition="'$(SelfContained)' != 'true'">framework-dependent</SpreadFolderDistribution>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SpreadFolderDistribution)' != ''">
+    <RuntimeHostConfigurationOption Include="SpreadFolder.Distribution" Value="$(SpreadFolderDistribution)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Markdown preview (MD プレビューを有効化する): parsed here, drawn as WPF elements by MarkdownRenderer -->
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <!-- Browser tabs (TabKind.Browser, Views/BrowserView): the WPF WebView2 control on the Edge WebView2 Runtime -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SpreadFolder.Core\SpreadFolder.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\SpreadFolder.ico" />
+  </ItemGroup>
+
+</Project>
