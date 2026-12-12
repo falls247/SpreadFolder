@@ -130,6 +130,9 @@ public partial class SettingsWindow : Window
         {
             nameof(SettingsViewModel.CascadeNameLinesText) => (0, NameLinesBox),
             nameof(SettingsViewModel.ShortTabCharsText) => (0, ShortTabCharsBox),
+            nameof(SettingsViewModel.CascadeDelayMsText) => (1, CascadeDelayBox),
+            nameof(SettingsViewModel.FlyoutDelayMsText) => (1, FlyoutDelayBox),
+            nameof(SettingsViewModel.PreviewDelayMsText) => (1, PreviewDelayBox),
             nameof(SettingsViewModel.MaxPanesText) => (3, MaxPanesBox),
             nameof(SettingsViewModel.AutoRefreshSecondsText) => (2, IntervalBox),
             nameof(SettingsViewModel.RecentLimitText) => (4, RecentBox),

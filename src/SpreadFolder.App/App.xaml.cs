@@ -86,6 +86,7 @@ public partial class App : Application
         var shownSettings = stores.Settings.Current;
         Theme.Apply(AppThemes.FromSetting(shownSettings.Theme));
         TextScale.Apply(shownSettings.TextScale, shownSettings.CascadeNameLines);
+        HoverTimings.Apply(shownSettings.CascadeDelayMs, shownSettings.FlyoutDelayMs, shownSettings.PreviewDelayMs);
 
         var vm = new MainViewModel(_services);
         var window = new MainWindow(vm, Theme);
