@@ -267,6 +267,18 @@ public sealed class AppSettings
     public const int CascadeNameLinesMax = 15;
     public const int CascadeNameLinesDefault = 1;
 
+    /// <summary>
+    /// Range of the hover waits (<see cref="CascadeDelayMs"/>, <see cref="FlyoutDelayMs"/>,
+    /// <see cref="PreviewDelayMs"/>) in ms. Not 0: the cascade's timers start again on every pointer move
+    /// and while the pointer heads for an open flyout (menu aim), and a zero interval would tick at once
+    /// on each; below ~50 ms a pointer crossing a card or a row opens it.
+    /// </summary>
+    public const int HoverDelayMsMin = 50;
+    public const int HoverDelayMsMax = 3000;
+    public const int CascadeDelayMsDefault = 300;
+    public const int FlyoutDelayMsDefault = 150;
+    public const int PreviewDelayMsDefault = 300;
+
     /// <summary>Range of <see cref="ShortTabChars"/> (短縮タブに表示する文字数): 0 shows the icon only.</summary>
     public const int ShortTabCharsMin = 0;
     public const int ShortTabCharsMax = 30;
@@ -448,6 +460,27 @@ public sealed class AppSettings
     /// more wraps a long name up to that many lines. Applied at startup and on OK in the settings.
     /// </summary>
     public int CascadeNameLines { get; set; } = CascadeNameLinesDefault;
+
+    /// <summary>
+    /// 中身の一覧が開くまでの時間 (ms): the rest on a folder card before its cascade (level 0, the overlay)
+    /// opens, and on a sidebar row, a hidden tab, a folder name of the address bar or a details row's
+    /// folder name before its list opens, while the main window is active (inactive: 200 ms more).
+    /// Before the setting existed: 300.
+    /// Read when the wait starts, so a change applies from the next hover.
+    /// </summary>
+    public int CascadeDelayMs { get; set; } = CascadeDelayMsDefault;
+
+    /// <summary>下の階層が開くまでの時間 (ms): the rest on a folder row before its child flyout opens. Before: 150.</summary>
+    public int FlyoutDelayMs { get; set; } = FlyoutDelayMsDefault;
+
+    /// <summary>
+    /// プレビューが開くまでの時間 (ms): the rest before a preview appears, on a previewable row of a list
+    /// and on a file card or a details row's file name (inactive window: 200 ms more for these two).
+    /// Before the setting existed the rows waited 150 and the cards / names 300; the default keeps the
+    /// cards' 300 (a pointer crossing the cards opens nothing), so the rows now wait 300 too. With a
+    /// child flyout open a row waits at least the grace time (300 ms).
+    /// </summary>
+    public int PreviewDelayMs { get; set; } = PreviewDelayMsDefault;
 
     /// <summary>
     /// プレビューの大きさ: <c>small</c>, <c>medium</c> (the size before the setting existed), <c>large</c>, <c>extra_large</c> or <c>free</c>
@@ -713,6 +746,8 @@ public sealed class AppSettings
     public static int ClampTextScale(int value) => Snap(value, TextScaleMin, TextScaleMax, TextScaleStep);
 
     public static int ClampCascadeNameLines(int value) => Math.Clamp(value, CascadeNameLinesMin, CascadeNameLinesMax);
+
+    public static int ClampHoverDelayMs(int value) => Math.Clamp(value, HoverDelayMsMin, HoverDelayMsMax);
 
     public static int ClampShortTabChars(int value) => Math.Clamp(value, ShortTabCharsMin, ShortTabCharsMax);
 
@@ -1058,6 +1093,9 @@ public sealed class AppSettings
         ThumbMemoryMb = Math.Clamp(ThumbMemoryMb, ThumbMemoryMbMin, ThumbMemoryMbMax);
         HiddenTabsMemoryMb = Math.Clamp(HiddenTabsMemoryMb, 0, HiddenTabsMemoryMbMax);
         AutoRefreshSeconds = Math.Clamp(AutoRefreshSeconds, AutoRefreshSecondsMin, AutoRefreshSecondsMax);
+        CascadeDelayMs = ClampHoverDelayMs(CascadeDelayMs);
+        FlyoutDelayMs = ClampHoverDelayMs(FlyoutDelayMs);
+        PreviewDelayMs = ClampHoverDelayMs(PreviewDelayMs);
         SearchScope = string.Equals(SearchScope?.Trim(), SearchScopeRecursive, StringComparison.OrdinalIgnoreCase) ? SearchScopeRecursive : SearchScopeFolder;
         NormalizeTabViews(); // last: reads the normalized open_tabs, card_shape and sort_modes
     }

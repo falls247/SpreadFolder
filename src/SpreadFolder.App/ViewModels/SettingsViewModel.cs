@@ -22,6 +22,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _cascadeNameLinesText;
 
+    /// <summary>中身の一覧が開くまでの時間 (ms) as typed (<see cref="AppSettings.CascadeDelayMs"/>); checked by <see cref="Validate"/>.</summary>
+    [ObservableProperty]
+    private string _cascadeDelayMsText;
+
+    /// <summary>下の階層が開くまでの時間 (ms) as typed (<see cref="AppSettings.FlyoutDelayMs"/>).</summary>
+    [ObservableProperty]
+    private string _flyoutDelayMsText;
+
+    /// <summary>プレビューが開くまでの時間 (ms) as typed (<see cref="AppSettings.PreviewDelayMs"/>).</summary>
+    [ObservableProperty]
+    private string _previewDelayMsText;
+
     /// <summary>プレビューの大きさ (<see cref="AppSettings.PreviewSize"/>). The three switches below show and set it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPreviewSmall), nameof(IsPreviewMedium), nameof(IsPreviewLarge), nameof(IsPreviewExtraLarge), nameof(IsPreviewFree))]
@@ -240,6 +252,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             .Select(i => new TextScaleChoice(this, AppSettings.TextScaleMin + (i * AppSettings.TextScaleStep)))
             .ToList();
         _cascadeNameLinesText = settings.CascadeNameLines.ToString(CultureInfo.InvariantCulture);
+        _cascadeDelayMsText = settings.CascadeDelayMs.ToString(CultureInfo.InvariantCulture);
+        _flyoutDelayMsText = settings.FlyoutDelayMs.ToString(CultureInfo.InvariantCulture);
+        _previewDelayMsText = settings.PreviewDelayMs.ToString(CultureInfo.InvariantCulture);
         _previewSize = PreviewSizes.FromSetting(settings.PreviewSize);
         _showHidden = settings.ShowHidden;
         _showDotItems = settings.ShowDotItems;
@@ -431,6 +446,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public int CascadeNameLines { get; private set; }
 
+    public int CascadeDelayMs { get; private set; }
+
+    public int FlyoutDelayMs { get; private set; }
+
+    public int PreviewDelayMs { get; private set; }
+
     public int ShortTabChars { get; private set; }
 
     public int MaxPanes { get; private set; }
@@ -458,6 +479,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             Error = $"中身の一覧の名前の行数は {AppSettings.CascadeNameLinesMin}〜{AppSettings.CascadeNameLinesMax} の整数で入力してください。";
             ErrorField = nameof(CascadeNameLinesText);
+            return false;
+        }
+
+        if (!TryParseHoverDelay(CascadeDelayMsText, "中身の一覧が開くまでの時間", nameof(CascadeDelayMsText), out int cascadeMs)
+            || !TryParseHoverDelay(FlyoutDelayMsText, "下の階層が開くまでの時間", nameof(FlyoutDelayMsText), out int flyoutMs)
+            || !TryParseHoverDelay(PreviewDelayMsText, "プレビューが開くまでの時間", nameof(PreviewDelayMsText), out int previewMs))
+        {
             return false;
         }
 
@@ -523,6 +551,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         CascadeNameLines = nameLines;
+        CascadeDelayMs = cascadeMs;
+        FlyoutDelayMs = flyoutMs;
+        PreviewDelayMs = previewMs;
         ShortTabChars = shortChars;
         MaxPanes = maxPanes;
         RecentLimit = recent;
@@ -580,11 +611,28 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>One of the hover waits: an integer in <see cref="AppSettings.HoverDelayMsMin"/>–<see cref="AppSettings.HoverDelayMsMax"/> ms.</summary>
+    private bool TryParseHoverDelay(string text, string label, string field, out int ms)
+    {
+        if (int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out ms)
+            && ms is >= AppSettings.HoverDelayMsMin and <= AppSettings.HoverDelayMsMax)
+        {
+            return true;
+        }
+
+        Error = $"{label}は {AppSettings.HoverDelayMsMin}〜{AppSettings.HoverDelayMsMax} の整数（ミリ秒）で入力してください。";
+        ErrorField = field;
+        return false;
+    }
+
     public void ApplyTo(AppSettings settings)
     {
         settings.Theme = AppThemes.ToSetting(Theme);
         settings.TextScale = TextScale;
         settings.CascadeNameLines = CascadeNameLines;
+        settings.CascadeDelayMs = CascadeDelayMs;
+        settings.FlyoutDelayMs = FlyoutDelayMs;
+        settings.PreviewDelayMs = PreviewDelayMs;
         settings.PreviewSize = PreviewSizes.ToSetting(PreviewSize);
         settings.ShowHidden = ShowHidden;
         settings.ShowDotItems = ShowDotItems;

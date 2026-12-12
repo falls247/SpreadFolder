@@ -5011,6 +5011,7 @@ public sealed partial class MainViewModel : ObservableObject
         CropCardThumbnails = after.CropCardThumbnails;
         ShowCardPreviews = after.ShowCardPreviews;
         CardViewModel.OpensOnDoubleClick = after.OpenOnDoubleClick;
+        Views.HoverTimings.Apply(after.CascadeDelayMs, after.FlyoutDelayMs, after.PreviewDelayMs); // from the next hover
         if (CardViewModel.ShowsSyncOverlay != after.ShowSyncOverlays)
         {
             CardViewModel.ShowsSyncOverlay = after.ShowSyncOverlays;

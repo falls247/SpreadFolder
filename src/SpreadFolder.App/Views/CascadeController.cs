@@ -1030,7 +1030,7 @@ public sealed class CascadeController
             // Rule 1 / 2: resting T_open on a folder row (or a shortcut to a folder) (re)opens its child.
             StopGrace();
             _pendingOpen = new PendingOpen(level.Index, row);
-            Restart(_openTimer);
+            RestartOpen();
             return;
         }
 
@@ -1117,7 +1117,7 @@ public sealed class CascadeController
         {
             // Crossing this row on the way to the open child (menu aim): ask again later.
             _pendingOpen = p;
-            Restart(_openTimer);
+            RestartOpen();
             return;
         }
 
@@ -1867,9 +1867,9 @@ public sealed class CascadeController
 
         if (row is { IsPreviewable: true } && !ReferenceEquals(_preview?.Row, row))
         {
-            // With a child flyout open, wait T_grace as for any file row (rule 2), so moving across
-            // this row towards the child does not replace the child with a preview.
-            SchedulePreview(level, row, byKey: false, level.ActiveRow is null ? HoverTimings.Preview : HoverTimings.Grace);
+            // With a child flyout open, wait at least T_grace as for any file row (rule 2), so moving
+            // across this row towards the child does not replace the child with a preview.
+            SchedulePreview(level, row, byKey: false, level.ActiveRow is null ? HoverTimings.Preview : Max(HoverTimings.Preview, HoverTimings.Grace));
         }
         else if (_pendingPreview is { } pending && pending.Level == level.Index && !pending.ByKey)
         {
@@ -3256,14 +3256,41 @@ public sealed class CascadeController
         timer.Start();
     }
 
+    /// <summary>Starts T_open with the wait the settings give now (<see cref="HoverTimings.Apply"/>).</summary>
+    private void RestartOpen()
+    {
+        _openTimer.Interval = HoverTimings.Open;
+        Restart(_openTimer);
+    }
+
+    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
+
     /// <summary>
     /// Starts the wait before level 0 opens. Over an inactive window the pointer has to rest longer,
     /// so that crossing a SpreadFolder that shows behind another app opens nothing.
     /// </summary>
     private void RestartOverlay()
     {
-        _overlayTimer.Interval = _window.IsActive ? HoverTimings.Overlay : HoverTimings.OverlayInactive;
+        _overlayTimer.Interval = HoverTimings.ForFirst(OverlayOpensPreview(), _window.IsActive);
         Restart(_overlayTimer);
+    }
+
+    /// <summary>
+    /// Whether the wait now starting ends in a preview (a file card, a details row's file name) rather
+    /// than a list: it then takes the preview's wait (設定「プレビューが開くまで」). The same order as
+    /// <see cref="OnOverlayTimer"/>: a pending card (a folder card) first, then a pending anchor, then
+    /// the cascade's own anchor. A zip that lists its contents (ZIP の中身を一覧で表示) is a list.
+    /// </summary>
+    private bool OverlayOpensPreview()
+    {
+        if (_pendingCard is not null)
+        {
+            return false;
+        }
+
+        var item = _pendingAnchorItem ?? (_card is null ? _anchorItem : null);
+        return item?.File is { } file
+            && !(file.Row.PreviewKind == PreviewKind.Archive && _services.Stores.Settings.Current.ArchiveBrowse);
     }
 
     /// <summary>

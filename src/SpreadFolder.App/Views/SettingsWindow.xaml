@@ -74,7 +74,7 @@
                 <RadioButton x:Name="TabView" Style="{StaticResource PageTab}" GroupName="Page" Content="表示" Checked="OnTabChecked"
                              ToolTip="テーマ（配色）・文字の大きさ" />
                 <RadioButton x:Name="TabActions" Style="{StaticResource PageTab}" GroupName="Page" Content="操作" Checked="OnTabChecked"
-                             ToolTip="開き方・右クリックのメニュー・エクスプローラー" />
+                             ToolTip="開き方・表示までの時間・右クリックのメニュー・エクスプローラー" />
                 <RadioButton x:Name="TabFolders" Style="{StaticResource PageTab}" GroupName="Page" Content="フォルダ" Checked="OnTabChecked"
                              ToolTip="隠しファイル・フォルダの自動更新" />
                 <RadioButton x:Name="TabPanes" Style="{StaticResource PageTab}" GroupName="Page" Content="ペイン" Checked="OnTabChecked"
@@ -219,6 +219,30 @@
                     <CheckBox Content="実行形式を開く前に確認する" IsChecked="{Binding ConfirmExecutables}" />
                     <TextBlock Text="「ダブルクリックで開く」がオンのときは、カード・詳細表示の行のダブルクリックでは確認しません（Enter、右クリックの「開く」、中身の一覧・プレビューのクリック、アドレス欄では確認します）。"
                                Style="{StaticResource Help}" Margin="20,0,0,0" />
+
+                    <TextBlock Text="表示までの時間（ミリ秒、50〜3000）" Style="{StaticResource Section}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="CascadeDelayLabel" Grid.Row="0" Text="中身の一覧が開くまで（標準 300）" VerticalAlignment="Center" />
+                        <TextBox x:Name="CascadeDelayBox" Grid.Row="0" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=CascadeDelayLabel}" InputMethod.IsInputMethodEnabled="False" Style="{StaticResource Input}" Text="{Binding CascadeDelayMsText, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,3" />
+                        <TextBlock x:Name="FlyoutDelayLabel" Grid.Row="1" Text="下の階層（フォルダ）が開くまで（標準 150）" VerticalAlignment="Center" />
+                        <TextBox x:Name="FlyoutDelayBox" Grid.Row="1" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=FlyoutDelayLabel}" InputMethod.IsInputMethodEnabled="False" Style="{StaticResource Input}" Text="{Binding FlyoutDelayMsText, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,3" />
+                        <TextBlock x:Name="PreviewDelayLabel" Grid.Row="2" Text="プレビューが開くまで（標準 300）" VerticalAlignment="Center" />
+                        <TextBox x:Name="PreviewDelayBox" Grid.Row="2" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=PreviewDelayLabel}" InputMethod.IsInputMethodEnabled="False" Style="{StaticResource Input}" Text="{Binding PreviewDelayMsText, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,3" />
+                    </Grid>
+                    <TextBlock Text="マウスポインターを止めてから開くまでの時間です。短くするとすぐ開き、長くするとポインターが通り過ぎただけでは開きにくくなります。「中身の一覧」は、フォルダのカード・サイドバーの行・表示していないタブ・アドレス欄のフォルダ名・詳細表示のフォルダの名前に止まったときの一覧です。「プレビュー」は、一覧の中のファイルの行・ファイルのカード・詳細表示のファイルの名前に止まったときのプレビューです。カードと詳細表示の名前では、ウィンドウが前面でないとき指定より 200 ミリ秒長く待ちます。下の階層が開いている一覧での行のプレビューは、少なくとも 300 ミリ秒待ちます。OK を押すと次に止まったときから効きます。"
+                               Style="{StaticResource Help}" Margin="0,6,0,0" />
 
                     <TextBlock Text="右クリックのメニュー" Style="{StaticResource Section}" />
                     <Border HorizontalAlignment="Left" CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface2}"

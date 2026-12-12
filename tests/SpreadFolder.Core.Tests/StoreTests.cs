@@ -1659,6 +1659,34 @@ public class SettingsStoreTests
     }
 
     [Fact]
+    public void HoverDelays_Default300_150_300_ClampedOnLoad_RoundTrip()
+    {
+        var defaults = new AppSettings();
+        Assert.Equal((300, 150, 300), (defaults.CascadeDelayMs, defaults.FlyoutDelayMs, defaults.PreviewDelayMs));
+
+        using var tmp = new TempDir();
+        string file = tmp.Combine("settings.json");
+        File.WriteAllText(file, """{"version":3,"cascade_delay_ms":0,"flyout_delay_ms":-5,"preview_delay_ms":99999}""");
+        var store = new SettingsStore(file, FakeClock.Fixed());
+        store.Load();
+        Assert.Equal((50, 50, 3000), (store.Current.CascadeDelayMs, store.Current.FlyoutDelayMs, store.Current.PreviewDelayMs));
+
+        store.Update(s =>
+        {
+            s.CascadeDelayMs = 800;
+            s.FlyoutDelayMs = 400;
+            s.PreviewDelayMs = 600;
+        });
+        store.Flush();
+        Assert.Contains("\"preview_delay_ms\": 600", File.ReadAllText(file));
+
+        var reloaded = new SettingsStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        var clone = reloaded.Current.Clone();
+        Assert.Equal((800, 400, 600), (clone.CascadeDelayMs, clone.FlyoutDelayMs, clone.PreviewDelayMs));
+    }
+
+    [Fact]
     public void ShortTabChars_DefaultsFour_ClampedOnLoad_RoundTrips_AndAutoShortenTabsIsKept()
     {
         Assert.Equal(0, AppSettings.ClampShortTabChars(-1)); // the defaults: MissingFile_UsesDefaults
