@@ -56,7 +56,7 @@ public sealed partial class TabLayoutViewModel : ObservableObject, ICascadeAncho
 
     /// <summary>
     /// While this tab is in a pane group (on screen or not): its pane's colour (0 to
-    /// <c>PaneRules.MaxPanes</c> − 1), the same on the tab and on the pane; −1 otherwise. Kept while the
+    /// <c>PaneRules.PaneLimitMax</c> − 1), the same on the tab and on the pane; −1 otherwise. Kept while the
     /// tab stays in its group (set by <c>MainViewModel.UpdatePaneSlots</c>).
     /// </summary>
     [ObservableProperty]

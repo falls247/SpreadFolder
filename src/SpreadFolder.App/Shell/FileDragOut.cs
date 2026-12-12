@@ -32,6 +32,12 @@ public sealed class OutgoingDrag(DataObject data, IReadOnlyList<string> paths, b
     /// <summary>Dropped on a folder of the app it is moved or copied into it (false: a 登録フォルダ row, which only reorders).</summary>
     public bool IntoFolders { get; } = intoFolders;
 
+    /// <summary>
+    /// A 登録フォルダ row's drag: its folder (known, nothing to look for). Dropped on a pane on screen it opens there:
+    /// an empty pane is filled, any other pane's tab is replaced by a tab of the folder (MainViewModel.OpenInPaneAsync).
+    /// </summary>
+    public string? RegisteredFolder { get; init; }
+
     public DragDropEffects AllowedEffects => FileDragOut.EffectsFor(MoveAllowed);
 
     /// <summary>The drag really ran (<see cref="FileDragOut.Run"/> did not refuse it).</summary>

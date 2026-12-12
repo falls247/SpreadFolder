@@ -59,7 +59,7 @@ public partial class PaneView : UserControl
         set => SetValue(IsSplitProperty, value);
     }
 
-    /// <summary>The pane's colour while the window is split (its tab's <c>PaneSlot</c>, 0–3); −1 for none.</summary>
+    /// <summary>The pane's colour while the window is split (its tab's <c>PaneSlot</c>, 0–7); −1 for none.</summary>
     public int Slot
     {
         get => (int)GetValue(SlotProperty);
@@ -83,6 +83,9 @@ public partial class PaneView : UserControl
     public CardGrid CardGrid => Grid;
 
     public DetailsListView DetailsList => Details;
+
+    /// <summary>Where a browser tab's page goes when this pane is in a pane group (MainWindow.Browser.cs lays the page over it).</summary>
+    public FrameworkElement BrowserArea => BrowserSlot;
 
     /// <summary>The items area (under the banner): its blank part is the pane's folder for a drop, a paste, the blank menu.</summary>
     public FrameworkElement ItemsHost => Host;

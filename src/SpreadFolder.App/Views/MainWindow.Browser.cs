@@ -7,62 +7,181 @@ using Microsoft.Web.WebView2.Core;
 namespace SpreadFolder.Views;
 
 /// <summary>
-/// The browser tabs' pages (<see cref="BrowserView"/>, one per browser tab). A browser tab is never in a pane group
-/// (<c>MainViewModel.CanBeInGroup</c>), so its layout is always that one pane alone: <see cref="BuildPanes"/> shows
-/// its view instead of a screen of pane views. Each view is a child of <c>PaneArea</c> from its first showing until
-/// its tab closes, collapsed while another tab is on screen; it never moves to another parent (the WebView2 is a
-/// window of its own, which a new parent would make again, reloading the page).
+/// The browser tabs' pages (<see cref="BrowserView"/>, one per browser tab). Each view is a child of <c>PaneArea</c>
+/// from its first showing until its tab closes, collapsed while it is not on screen; it never moves to another parent
+/// (the WebView2 is a window of its own, which a new parent would make again, reloading the page). Shown alone, a
+/// browser tab's page fills <c>PaneArea</c> instead of a screen of pane views (<see cref="ShowBrowserScreen"/>). In a
+/// pane group the pane has a pane view like any other, and the page is laid over its <see cref="PaneView.BrowserArea"/>
+/// (<see cref="PlaceBrowsers"/>), following it while the splitters or the window move (<c>PaneArea.LayoutUpdated</c>).
+/// WPF cannot draw over a page: while a drag is over the panes the pages on screen are hidden (<see cref="HidePagesForDrag"/>),
+/// so that the snap bar, the drop marks and the dragged picture show (in a group, the pane view's box under a page shows its title).
 /// </summary>
 public partial class MainWindow
 {
     private readonly Dictionary<PaneViewModel, BrowserView> _browsers = [];
 
-    /// <summary>The page on screen (null while a folder tab, a group or no tab is shown).</summary>
-    private BrowserView? _shownBrowser;
+    /// <summary>The pages on screen, by the pane view each is laid over (null: alone, filling <c>PaneArea</c>).</summary>
+    private readonly Dictionary<BrowserView, PaneView?> _shownBrowsers = [];
+
+    /// <summary>The pages on screen are hidden for a drag over the panes (<see cref="HidePagesForDrag"/>).</summary>
+    private bool _pagesHiddenForDrag;
+
+    /// <summary><c>PaneArea.LayoutUpdated</c> keeps the group's pages over their panes (only while one is on screen in a group).</summary>
+    private bool _followingPanes;
 
     /// <summary>The one WebView2 environment, made with the first page (<see cref="BrowserView.CreateEnvironmentAsync"/>).</summary>
     private Task<CoreWebView2Environment>? _browserEnvironment;
 
-    /// <summary>The keyboard focus is in the page on screen: the list's keys stay out of it.</summary>
-    private bool IsBrowserFocused => _shownBrowser?.HasFocusInside == true;
+    /// <summary>The keyboard focus is in the active pane's page: the list's keys stay out of it.</summary>
+    private bool IsBrowserFocused => _browsers.TryGetValue(_vm.ActivePane, out var page) && _shownBrowsers.ContainsKey(page) && page.HasFocusInside;
 
     /// <summary>
     /// The start of <see cref="BuildPanes"/>: a browser tab alone in <paramref name="layout"/> is shown in its page (the
-    /// screen on screen is kept, as for any other tab) and true is returned; anything else hides the page shown.
+    /// screen on screen is kept, as for any other tab) and true is returned; anything else returns false (the pages of a
+    /// group are placed after its screen is built: <see cref="PlaceBrowsers"/>).
     /// </summary>
     private bool ShowBrowserScreen(PaneLayout<PaneViewModel> layout)
     {
         if (layout.Panes is not [{ IsBrowserTab: true } pane])
         {
-            HideBrowser();
             return false;
         }
 
         HideScreen(); // the folder screen left comes back as it was (_keptScreens)
-        var view = BrowserOf(pane);
-        if (!ReferenceEquals(view, _shownBrowser))
-        {
-            HideBrowser();
-            view.Visibility = Visibility.Visible;
-            _shownBrowser = view;
-        }
-
+        ShowPages([(BrowserOf(pane), null)]);
         TrimKeptScreens();
         return true;
     }
 
-    private void HideBrowser()
+    /// <summary>The end of <see cref="BuildPanes"/> for a screen of pane views: each browser tab's pane of it gets its page laid over it; the other pages go.</summary>
+    private void PlaceBrowsers() =>
+        ShowPages(_shownViews.Where(kv => kv.Key.IsBrowserTab).Select(kv => (BrowserOf(kv.Key), (PaneView?)kv.Value)).ToList());
+
+    /// <summary>Shows exactly <paramref name="pages"/> (each over its pane view, or alone), hiding any other page on screen.</summary>
+    private void ShowPages(IReadOnlyList<(BrowserView Page, PaneView? Over)> pages)
     {
-        if (_shownBrowser is { } shown)
+        foreach (var gone in _shownBrowsers.Keys.Where(p => !pages.Any(w => ReferenceEquals(w.Page, p))).ToList())
         {
-            if (shown.HasFocusInside)
+            HidePage(gone);
+        }
+
+        foreach (var (page, over) in pages)
+        {
+            _shownBrowsers[page] = over;
+            if (over is null)
+            {
+                // alone: the whole items area, as before groups could hold pages
+                page.ClearValue(HorizontalAlignmentProperty);
+                page.ClearValue(VerticalAlignmentProperty);
+                page.ClearValue(MarginProperty);
+                page.ClearValue(WidthProperty);
+                page.ClearValue(HeightProperty);
+            }
+            else
+            {
+                page.HorizontalAlignment = HorizontalAlignment.Left;
+                page.VerticalAlignment = VerticalAlignment.Top;
+            }
+
+            page.Visibility = _pagesHiddenForDrag ? Visibility.Hidden : Visibility.Visible;
+        }
+
+        bool follow = _shownBrowsers.Values.Any(v => v is not null);
+        if (follow != _followingPanes)
+        {
+            _followingPanes = follow;
+            if (follow)
+            {
+                PaneArea.LayoutUpdated += OnPaneAreaLayoutUpdated;
+            }
+            else
+            {
+                PaneArea.LayoutUpdated -= OnPaneAreaLayoutUpdated;
+            }
+        }
+
+        LayOutPages();
+    }
+
+    private void OnPaneAreaLayoutUpdated(object? sender, EventArgs e) => LayOutPages();
+
+    /// <summary>Each page of the group on screen takes the place and size of its pane view's <see cref="PaneView.BrowserArea"/> (set only when they changed).</summary>
+    private void LayOutPages()
+    {
+        foreach (var (page, over) in _shownBrowsers)
+        {
+            if (over?.BrowserArea is not { } area || !area.IsVisible || !PaneArea.IsAncestorOf(area))
+            {
+                continue;
+            }
+
+            var box = area.TransformToAncestor(PaneArea).TransformBounds(new Rect(area.RenderSize));
+            var margin = new Thickness(Math.Round(box.X), Math.Round(box.Y), 0, 0);
+            double width = Math.Max(0, Math.Round(box.Width));
+            double height = Math.Max(0, Math.Round(box.Height));
+            if (page.Margin != margin)
+            {
+                page.Margin = margin;
+            }
+
+            if (page.Width != width)
+            {
+                page.Width = width;
+            }
+
+            if (page.Height != height)
+            {
+                page.Height = height;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A drag is over the panes (a tab of the strip, a 登録フォルダ row): the pages on screen are hidden, so that what
+    /// WPF draws over the panes shows (the snap bar, the drop marks, the dragged picture) and the drop reaches the pane
+    /// (a page would take a dropped folder and navigate to it); false shows them again.
+    /// </summary>
+    private void HidePagesForDrag(bool hide)
+    {
+        if (_pagesHiddenForDrag == hide)
+        {
+            return;
+        }
+
+        _pagesHiddenForDrag = hide;
+        foreach (var page in _shownBrowsers.Keys)
+        {
+            if (hide && page.HasFocusInside)
             {
                 Focus(); // the focus must not stay in a window that is hidden
             }
 
-            shown.Visibility = Visibility.Collapsed;
-            _shownBrowser = null;
+            page.Visibility = hide ? Visibility.Hidden : Visibility.Visible;
         }
+    }
+
+    /// <summary>The active pane changed (<see cref="MarkActivePane"/>): the keyboard focus leaves a page that is not the active pane's (the list's keys are the active pane's).</summary>
+    private void KeepFocusWithActivePage()
+    {
+        foreach (var page in _shownBrowsers.Keys)
+        {
+            if (page.HasFocusInside && !ReferenceEquals(page.Pane, _vm.ActivePane))
+            {
+                Focus();
+                return;
+            }
+        }
+    }
+
+    private void HidePage(BrowserView page)
+    {
+        if (page.HasFocusInside)
+        {
+            Focus(); // the focus must not stay in a window that is hidden
+        }
+
+        page.Visibility = Visibility.Collapsed;
+        _shownBrowsers.Remove(page);
     }
 
     /// <summary>The page of <paramref name="pane"/>: made (and put in <c>PaneArea</c>, collapsed) the first time it is wanted.</summary>
@@ -75,10 +194,14 @@ public partial class MainWindow
 
         _browserEnvironment ??= BrowserView.CreateEnvironmentAsync(_vm.WebViewDirectory);
         view = new BrowserView(pane, _browserEnvironment) { Visibility = Visibility.Collapsed };
-        view.Activated += _ =>
+        view.Activated += v =>
         {
             EndAddressEdit();
             _cascade.CloseAll();
+            if (_shownBrowsers.GetValueOrDefault(v) is not null)
+            {
+                _vm.ActivatePane(v.Pane); // a click in a page of the group: its pane is the active one (the click never reaches PaneView)
+            }
         };
         view.NewWindowRequested += (source, url) => _ = _vm.OpenBrowserTabAsync(url, newTab: true, beside: true);
         view.Navigated += v => _vm.OnBrowserNavigated(v.Pane);
@@ -88,16 +211,17 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// The pages whose tab closed go (their WebView2 with them). <paramref name="hiddenToo"/> (常駐モード, long hidden):
-    /// every page but the one on screen goes too; its tab makes it again from its URL when it is shown.
+    /// The pages whose tab closed go (their WebView2 with them); a tab only taken out of a group keeps its page.
+    /// <paramref name="hiddenToo"/> (常駐モード, long hidden): every page but the ones on screen goes too; its tab makes
+    /// it again from its URL when it is shown.
     /// </summary>
     private void TrimBrowsers(bool hiddenToo = false)
     {
-        foreach (var (pane, view) in _browsers.Where(kv => !_vm.IsOpenPane(kv.Key) || (hiddenToo && !ReferenceEquals(kv.Value, _shownBrowser))).ToList())
+        foreach (var (pane, view) in _browsers.Where(kv => !_vm.IsOpenPane(kv.Key) || (hiddenToo && !_shownBrowsers.ContainsKey(kv.Value))).ToList())
         {
-            if (ReferenceEquals(view, _shownBrowser))
+            if (_shownBrowsers.ContainsKey(view))
             {
-                HideBrowser();
+                HidePage(view);
             }
 
             _browsers.Remove(pane);
@@ -173,7 +297,8 @@ public partial class MainWindow
 
     /// <summary>
     /// The window's keys that a browser tab keeps (<see cref="OnPreviewKeyDown"/>'s switch): the address bar, the tabs,
-    /// the shortcut list, closing and reopening tabs, a new tab (Ctrl + N), the split (refused with a message). Not Backspace, Alt + ↑ ↓,
+    /// the shortcut list, closing and reopening tabs, a new tab (Ctrl + N), the split and the moves between panes (Ctrl + \,
+    /// F6, Alt + Shift + arrow). Not Backspace, Alt + ↑ ↓,
     /// Ctrl + S, Ctrl + Shift + N / D or the selection keys: they belong to the list, the page has its own.
     /// </summary>
     private static bool IsWindowKeyInBrowser(Key key)
@@ -192,6 +317,7 @@ public partial class MainWindow
             Key.N => mods == ModifierKeys.Control, // a new tab here, not the page's new window
             Key.Oem5 or Key.OemBackslash => (mods & ~ModifierKeys.Shift) == ModifierKeys.Control,
             Key.F6 => (mods & ~ModifierKeys.Shift) == ModifierKeys.None,
+            Key.Left or Key.Right or Key.Up or Key.Down => mods == (ModifierKeys.Alt | ModifierKeys.Shift),
             _ => false,
         };
     }
@@ -220,6 +346,6 @@ public partial class MainWindow
         }
 
         _browsers.Clear();
-        _shownBrowser = null;
+        _shownBrowsers.Clear();
     }
 }

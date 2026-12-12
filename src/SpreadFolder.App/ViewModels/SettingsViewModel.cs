@@ -175,6 +175,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(OverwriteRegisteredPaneCommand))]
     private bool _paneAutoRecord;
 
+    /// <summary>ペイン: 並べられるペインの数 as typed (<see cref="AppSettings.MaxPanes"/>); checked by <see cref="Validate"/>.</summary>
+    [ObservableProperty]
+    private string _maxPanesText;
+
     /// <summary>ペイン: 登録ペインを開くとき同じフォルダのタブを使う (<see cref="AppSettings.PaneReuseOpenTabs"/>).</summary>
     [ObservableProperty]
     private bool _paneReuseOpenTabs;
@@ -265,6 +269,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _autoShortenTabs = settings.AutoShortenTabs;
         _paneAutoRecord = settings.PaneAutoRecord;
         _paneReuseOpenTabs = settings.PaneReuseOpenTabs;
+        _maxPanesText = settings.MaxPanes.ToString(CultureInfo.InvariantCulture);
         _paneCloseClosesTab = settings.PaneCloseClosesTab;
         _detailsCascadeOnNameColumn = settings.DetailsCascadeOnNameColumn;
         _cropCardThumbnails = settings.CropCardThumbnails;
@@ -428,6 +433,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public int ShortTabChars { get; private set; }
 
+    public int MaxPanes { get; private set; }
+
     public int RecentLimit { get; private set; }
 
     public int FrequentLimit { get; private set; }
@@ -459,6 +466,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             Error = $"短縮タブに表示する文字数は {AppSettings.ShortTabCharsMin}〜{AppSettings.ShortTabCharsMax} の整数で入力してください。";
             ErrorField = nameof(ShortTabCharsText);
+            return false;
+        }
+
+        if (!int.TryParse(MaxPanesText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxPanes)
+            || maxPanes is < PaneRules.PaneLimitMin or > PaneRules.PaneLimitMax)
+        {
+            Error = $"並べられるペインの数は {PaneRules.PaneLimitMin}〜{PaneRules.PaneLimitMax} の整数で入力してください。";
+            ErrorField = nameof(MaxPanesText);
             return false;
         }
 
@@ -509,6 +524,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         CascadeNameLines = nameLines;
         ShortTabChars = shortChars;
+        MaxPanes = maxPanes;
         RecentLimit = recent;
         FrequentLimit = frequent;
         ThumbCacheMb = cacheMb;
@@ -598,6 +614,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.PaneAutoRecord = PaneAutoRecord;
         settings.PaneReuseOpenTabs = PaneReuseOpenTabs;
         settings.PaneCloseClosesTab = PaneCloseClosesTab;
+        settings.MaxPanes = MaxPanes;
         settings.DetailsCascadeOnNameColumn = DetailsCascadeOnNameColumn;
         settings.CropCardThumbnails = CropCardThumbnails;
         settings.ShowCardPreviews = ShowCardPreviews;

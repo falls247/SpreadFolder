@@ -179,9 +179,8 @@ public static class TabKinds
     };
 
     /// <summary>
-    /// Kind of an <c>open_tabs</c> entry. Anything but the two fixed kinds and a browser tab is a folder tab, as in
-    /// <c>AppSettings.Normalize</c> (never the placeholder). A registered pane never holds a browser tab
-    /// (<c>PaneLayoutSettings.IsValidSaved</c> refuses that kind).
+    /// Kind of an <c>open_tabs</c> entry or of a registered pane's leaf. Anything but the two fixed kinds and a browser
+    /// tab is a folder tab, as in <c>AppSettings.Normalize</c> (never the placeholder).
     /// </summary>
     public static TabKind FromSetting(string? value) => value switch
     {

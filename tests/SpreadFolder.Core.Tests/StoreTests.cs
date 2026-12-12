@@ -419,6 +419,23 @@ public class RegisteredPanesStoreTests
         : node.Tab is { } tab ? $"{tab.Kind}:{tab.Root}:{tab.Path}" : "_";
 
     [Fact]
+    public void Panes_KeepABrowserTabsPage()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("registered_panes.json");
+        var store = new RegisteredPanesStore(file, FakeClock.Fixed());
+        store.Load();
+        var page = new PaneNodeSetting { Tab = new OpenTabSetting { Kind = " Browser ", Root = @"E:\stray", Path = "p", Url = "https://example.com/a" } };
+        store.Add("調べもの", Split("columns", Folder(@"E:"), page), 1);
+        store.Flush();
+
+        var reloaded = new RegisteredPanesStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        var tab = Assert.Single(reloaded.Panes).Layout.Second!.Tab!;
+        Assert.Equal((AppSettings.TabBrowser, "", "", "https://example.com/a"), (tab.Kind, tab.Root, tab.Path, tab.Url)); // its URL only
+    }
+
+    [Fact]
     public void Panes_RoundTripWithTabsAndEmptyPanes_AndAreHandedOutAsCopies()
     {
         using var tmp = new TempDir();
@@ -812,6 +829,7 @@ public class SettingsStoreTests
         Assert.Equal(100, s.TextScale);
         Assert.Equal(1, s.CascadeNameLines);
         Assert.Equal(4, s.ShortTabChars);
+        Assert.Equal(4, s.MaxPanes);
         Assert.False(s.AutoShortenTabs);
         Assert.Equal("medium", s.PreviewSize);
         Assert.True(s.ConfirmExecutables);
@@ -1088,7 +1106,7 @@ public class SettingsStoreTests
         Assert.Equal([@"folder|E:\a|", "browser||", "browser||"], s.OpenTabs!.Select(Describe));
         Assert.Equal([null, "https://example.com/x", "file:///E:/docs/a.html"], s.OpenTabs!.Select(t => t.Url));
         Assert.Equal(2, s.SelectedTab); // still the file page, past the dropped one
-        Assert.Equal("(0 | _)", Leaves(Assert.Single(s.PaneGroups!).Layout)); // a browser tab is never in a group
+        Assert.Equal("(0 | 1)", Leaves(Assert.Single(s.PaneGroups!).Layout)); // a browser tab stays in its group
         Assert.True(s.OpenWebPagesInApp);
     }
 
@@ -1357,7 +1375,6 @@ public class SettingsStoreTests
     public static TheoryData<string> InvalidSplitLayouts => new()
     {
         "one pane",
-        "five panes",
         "an index twice",
         "an index out of range",
         "an unknown split",
@@ -1374,9 +1391,6 @@ public class SettingsStoreTests
         {
             case "one pane":
                 s.SplitLayout = Tab(4);
-                break;
-            case "five panes":
-                s.SplitLayout = Split("columns", Split("rows", Tab(0), Tab(1)), Split("rows", Tab(2), Split("columns", Tab(3), Tab(4))));
                 break;
             case "an index twice":
                 s.SplitLayout!.First!.Pane = 4;
@@ -1463,8 +1477,40 @@ public class SettingsStoreTests
         """{"split":"diagonal","first":{"pane":0},"second":{"pane":1}}""",                                  // unknown split
         """{"split":"rows","first":{"pane":0}}""",                                                          // a child missing
         """{"split":"rows","empty":true,"first":{"pane":0},"second":{"pane":1}}""",                         // a split that is a leaf too
-        """{"split":"rows","first":{"pane":0},"second":{"split":"rows","first":{"pane":1},"second":{"split":"rows","first":{"empty":true},"second":{"split":"rows","first":{"pane":2},"second":{"empty":true}}}}}""", // five panes
+        Chain(PaneRules.PaneLimitMax + 1), // nine panes: more than any setting allows
     };
+
+    /// <summary>A group of <paramref name="panes"/> panes stacked one in the other: panes 0, 1, 2, then empty ones.</summary>
+    private static string Chain(int panes)
+    {
+        string Leaf(int i) => i < 3 ? $$"""{"pane":{{i}}}""" : """{"empty":true}""";
+        string node = Leaf(panes - 1);
+        for (int i = panes - 2; i >= 0; i--)
+        {
+            node = $$"""{"split":"rows","first":{{Leaf(i)}},"second":{{node}}}""";
+        }
+
+        return node;
+    }
+
+    [Fact]
+    public void PaneGroups_OfEightPanes_AreKept_AndMaxPanesIsPulledIntoRange()
+    {
+        var s = SplitWindow();
+        s.SplitLayout = null;
+        s.PaneGroups = [new PaneGroupSetting { Layout = System.Text.Json.JsonSerializer.Deserialize<PaneNodeSetting>(Chain(PaneRules.PaneLimitMax), JsonFile.Options) }];
+        s.MaxPanes = 2; // a lower limit keeps the group: it only refuses a further split
+        s.Normalize();
+        Assert.Equal(PaneRules.PaneLimitMax, PaneLayoutSettings.LeavesOf(Assert.Single(s.PaneGroups).Layout!).Count);
+        Assert.Equal(2, s.MaxPanes);
+
+        s.MaxPanes = 1;
+        s.Normalize();
+        Assert.Equal(PaneRules.PaneLimitMin, s.MaxPanes);
+        s.MaxPanes = 99;
+        s.Normalize();
+        Assert.Equal(PaneRules.PaneLimitMax, s.MaxPanes);
+    }
 
     [Theory]
     [MemberData(nameof(GroupsOfTheWrongShape))]

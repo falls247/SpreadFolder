@@ -129,6 +129,18 @@
                                             <DataTrigger Binding="{Binding PaneSlot}" Value="3">
                                                 <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane3Strong}" />
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaneSlot}" Value="4">
+                                                <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane4Strong}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaneSlot}" Value="5">
+                                                <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane5Strong}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaneSlot}" Value="6">
+                                                <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane6Strong}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding PaneSlot}" Value="7">
+                                                <Setter TargetName="SegmentLine" Property="Background" Value="{DynamicResource Brush.Pane7Strong}" />
+                                            </DataTrigger>
                                             <Trigger SourceName="Segment" Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="SegmentText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
                                             </Trigger>
@@ -226,6 +238,26 @@
                         <DataTrigger Binding="{Binding PaneSlot}" Value="3">
                             <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane3}" />
                             <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane3Strong}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PaneSlot}" Value="4">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane4}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane4Strong}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PaneSlot}" Value="5">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane5}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane5Strong}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PaneSlot}" Value="6">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane6}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane6Strong}" />
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PaneSlot}" Value="7">
+                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Pane7}" />
+                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource Brush.Pane7Strong}" />
                             <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
                         </DataTrigger>
                         <!-- pane groups: a bar over the group (accent while it is on screen), a gap at its ends, and paler colours while it is not on screen -->

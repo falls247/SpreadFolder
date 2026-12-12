@@ -225,14 +225,18 @@ public class PaneLayoutTests
     }
 
     [Theory]
-    [InlineData(1, 565, 0, SplitAxis.Columns, SplitRefusal.None)] // exactly 2 × 280 + 5
-    [InlineData(1, 564, 9999, SplitAxis.Columns, SplitRefusal.TooNarrow)]
-    [InlineData(3, 9999, 325, SplitAxis.Rows, SplitRefusal.None)] // exactly 2 × 160 + 5
-    [InlineData(3, 9999, 324, SplitAxis.Rows, SplitRefusal.TooLow)]
-    [InlineData(4, 9999, 9999, SplitAxis.Columns, SplitRefusal.TooManyPanes)]
-    public void CanSplit_NeedsRoomForTwoMinimumPanes_AndAtMostFourPanes(int panes, double width, double height, SplitAxis axis, SplitRefusal expected)
+    [InlineData(1, 4, 565, 0, SplitAxis.Columns, SplitRefusal.None)] // exactly 2 × 280 + 5
+    [InlineData(1, 4, 564, 9999, SplitAxis.Columns, SplitRefusal.TooNarrow)]
+    [InlineData(3, 4, 9999, 325, SplitAxis.Rows, SplitRefusal.None)] // exactly 2 × 160 + 5
+    [InlineData(3, 4, 9999, 324, SplitAxis.Rows, SplitRefusal.TooLow)]
+    [InlineData(4, 4, 9999, 9999, SplitAxis.Columns, SplitRefusal.TooManyPanes)]
+    [InlineData(7, 8, 9999, 9999, SplitAxis.Columns, SplitRefusal.None)] // the limit is the setting's
+    [InlineData(8, 8, 9999, 9999, SplitAxis.Columns, SplitRefusal.TooManyPanes)]
+    [InlineData(2, 1, 9999, 9999, SplitAxis.Columns, SplitRefusal.TooManyPanes)] // below the range: 2
+    [InlineData(8, 99, 9999, 9999, SplitAxis.Columns, SplitRefusal.TooManyPanes)] // above it: 8
+    public void CanSplit_NeedsRoomForTwoMinimumPanes_AndStaysWithinTheLimit(int panes, int limit, double width, double height, SplitAxis axis, SplitRefusal expected)
     {
-        Assert.Equal(expected, PaneRules.CanSplit(panes, width, height, axis));
+        Assert.Equal(expected, PaneRules.CanSplit(panes, limit, width, height, axis));
     }
 
     [Fact]
@@ -307,7 +311,7 @@ public class PaneLayoutTests
         { """{"split":"rows","first":{},"second":{"pane":1}}""", 2 },                                // a leaf without an index
         { """{"pane":0}""", 3 },                                                                     // one pane is not a split
         { """{"split":"rows","first":{"pane":0},"second":{"pane":-1}}""", 3 },                       // a negative index
-        { """{"split":"rows","first":{"pane":0},"second":{"split":"rows","first":{"pane":1},"second":{"split":"rows","first":{"pane":2},"second":{"split":"rows","first":{"pane":3},"second":{"pane":4}}}}}""", 7 }, // more than 4 panes
+        { """{"split":"rows","first":{"pane":0},"second":{"split":"rows","first":{"pane":1},"second":{"split":"rows","first":{"pane":2},"second":{"split":"rows","first":{"pane":3},"second":{"split":"rows","first":{"pane":4},"second":{"split":"rows","first":{"pane":5},"second":{"split":"rows","first":{"pane":6},"second":{"split":"rows","first":{"pane":7},"second":{"pane":8}}}}}}}}}""", 10 }, // more than 8 panes (PaneRules.PaneLimitMax)
     };
 
     [Theory]
@@ -393,6 +397,9 @@ public class PaneLayoutTests
         { """{"split":"rows","first":{"tab":{"kind":"recent"}},"second":{"tab":{"kind":"recent"}}}""", false },          // 最近の履歴 twice
         { """{"split":"rows","first":{"pane":0},"second":{"tab":{"kind":"recent"}}}""", false },                          // an index of settings.json
         { """{"tab":{"kind":"recent"}}""", false },                                                                       // one pane
+        { """{"split":"rows","first":{"tab":{"kind":"browser","url":"https://example.com/"}},"second":{"tab":{"kind":"browser","url":"https://example.com/"}}}""", true }, // pages, twice
+        { """{"split":"rows","first":{"tab":{"kind":"browser","url":"steam://run/1"}},"second":{"empty":true}}""", false }, // a page it cannot show
+        { """{"split":"rows","first":{"tab":{"kind":"browser"}},"second":{"tab":{"kind":"recent"}}}""", false },               // a page without a URL
     };
 
     [Theory]
@@ -408,7 +415,7 @@ public class PaneLayoutTests
         for (int preset = 0; preset < PanePresets.Count; preset++)
         {
             int count = PanePresets.ZoneCount(preset);
-            Assert.InRange(count, 2, PaneRules.MaxPanes);
+            Assert.InRange(count, 2, PaneRules.PaneLimitMax);
             var panes = Enumerable.Range(0, count).Select(i => $"p{i}").ToList();
             var layout = PanePresets.Build(preset, panes);
             Assert.Equal(panes, layout.Panes);
@@ -416,6 +423,18 @@ public class PaneLayoutTests
             Assert.Equal(count, zones.Count);
             Assert.Equal(1.0, zones.Sum(z => z.Width * z.Height), 6);
         }
+    }
+
+    [Fact]
+    public void Presets_Available_FollowTheLimit_AndTheGridsAreEqual()
+    {
+        Assert.Equal([0, 1], PanePresets.Available(2));
+        Assert.Equal([0, 1, 2, 3, 4, 5], PanePresets.Available(5));
+        Assert.Equal(Enumerable.Range(0, PanePresets.Count), PanePresets.Available(99)); // pulled into range: 8
+        int six = PanePresets.Available(8).Single(p => PanePresets.ZoneCount(p) == 6);
+        Assert.All(PanePresets.ZonesOf(six), z => Assert.Equal((Math.Round(1.0 / 3, 6), 0.5), (Math.Round(z.Width, 6), z.Height)));
+        int eight = PanePresets.Available(8).Single(p => PanePresets.ZoneCount(p) == 8);
+        Assert.All(PanePresets.ZonesOf(eight), z => Assert.Equal((0.25, 0.5), (z.Width, z.Height)));
     }
 
     [Fact]

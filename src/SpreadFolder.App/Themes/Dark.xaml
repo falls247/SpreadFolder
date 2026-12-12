@@ -56,6 +56,14 @@
     <SolidColorBrush x:Key="Brush.Pane2Strong" Color="#5cc07b" />
     <SolidColorBrush x:Key="Brush.Pane3" Color="#30223a" />
     <SolidColorBrush x:Key="Brush.Pane3Strong" Color="#c88ae2" />
+    <SolidColorBrush x:Key="Brush.Pane4" Color="#163234" />
+    <SolidColorBrush x:Key="Brush.Pane4Strong" Color="#4cc3c8" />
+    <SolidColorBrush x:Key="Brush.Pane5" Color="#3a1d22" />
+    <SolidColorBrush x:Key="Brush.Pane5Strong" Color="#e57a86" />
+    <SolidColorBrush x:Key="Brush.Pane6" Color="#33301a" />
+    <SolidColorBrush x:Key="Brush.Pane6Strong" Color="#d4c25a" />
+    <SolidColorBrush x:Key="Brush.Pane7" Color="#24273a" />
+    <SolidColorBrush x:Key="Brush.Pane7Strong" Color="#9aa6d6" />
     <SolidColorBrush x:Key="Brush.CardShadow" Color="{StaticResource Color.CardShadow}" />
     <SolidColorBrush x:Key="Brush.OnAccent" Color="{StaticResource Color.OnAccent}" />
     <SolidColorBrush x:Key="Brush.ScrollThumb" Color="{StaticResource Color.ScrollThumb}" />

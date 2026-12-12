@@ -308,23 +308,23 @@
                   command; Checked covers the choices made without a click (UI Automation selects a radio
                   button by checking it), see OnViewModeChecked.
                 -->
-                <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"
-                            Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}">
-                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" ToolTip="カードの形：縦長" AutomationProperties.Name="カードの形：縦長"
+                <!-- a browser tab hides the view modes only: its pane splits as any other (the split buttons below stay) -->
+                <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}" ToolTip="カードの形：縦長" AutomationProperties.Name="カードの形：縦長"
                                  IsChecked="{Binding CardShape, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Portrait}"
                                  Command="{Binding SetCardShapeCommand}" CommandParameter="{x:Static layout:CardShape.Portrait}"
                                  Checked="OnViewModeChecked">
                         <Rectangle Width="10" Height="14" RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.5"
                                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" />
                     </RadioButton>
-                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" ToolTip="カードの形：正方形" AutomationProperties.Name="カードの形：正方形" Margin="2,0,0,0"
+                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}" ToolTip="カードの形：正方形" AutomationProperties.Name="カードの形：正方形" Margin="2,0,0,0"
                                  IsChecked="{Binding CardShape, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Square}"
                                  Command="{Binding SetCardShapeCommand}" CommandParameter="{x:Static layout:CardShape.Square}"
                                  Checked="OnViewModeChecked">
                         <Rectangle Width="13" Height="13" RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.5"
                                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" />
                     </RadioButton>
-                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" ToolTip="表示：詳細" AutomationProperties.Name="表示：詳細" Margin="2,0,0,0"
+                    <RadioButton Style="{StaticResource Toggle.Segment}" GroupName="CardShape" Visibility="{Binding ShowsFolderTools, Converter={StaticResource BoolToVis}}" ToolTip="表示：詳細" AutomationProperties.Name="表示：詳細" Margin="2,0,0,0"
                                  IsChecked="{Binding CardShape, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Details}"
                                  Command="{Binding SetCardShapeCommand}" CommandParameter="{x:Static layout:CardShape.Details}"
                                  Checked="OnViewModeChecked">
@@ -346,8 +346,8 @@
                                 <Setter Property="AutomationProperties.Name" Value="左右に分割" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsPaneLimitReached}" Value="True">
-                                        <Setter Property="ToolTip" Value="右（なければ左）のペインを閉じる（ペインは 4 個まで）" />
-                                        <Setter Property="AutomationProperties.Name" Value="右（なければ左）のペインを閉じる（ペインは 4 個まで）" />
+                                        <Setter Property="ToolTip" Value="{Binding CloseRightPaneTip}" />
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding CloseRightPaneTip}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -374,8 +374,8 @@
                                 <Setter Property="AutomationProperties.Name" Value="上下に分割" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsPaneLimitReached}" Value="True">
-                                        <Setter Property="ToolTip" Value="下（なければ上）のペインを閉じる（ペインは 4 個まで）" />
-                                        <Setter Property="AutomationProperties.Name" Value="下（なければ上）のペインを閉じる（ペインは 4 個まで）" />
+                                        <Setter Property="ToolTip" Value="{Binding CloseLowerPaneTip}" />
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding CloseLowerPaneTip}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>

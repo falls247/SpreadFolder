@@ -394,6 +394,17 @@
                     </CheckBox>
 
                     <TextBlock Text="ペインとタブ" Style="{StaticResource Section}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="MaxPanesLabel" Text="並べられるペインの数（2〜8）" VerticalAlignment="Center" />
+                        <TextBox x:Name="MaxPanesBox" AutomationProperties.LabeledBy="{Binding ElementName=MaxPanesLabel}" InputMethod.IsInputMethodEnabled="False" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding MaxPanesText, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,3" />
+                    </Grid>
+                    <TextBlock Text="分割で並べられるペインの上限です（既定は 4）。上限まで並べると、ツールバーの分割のボタンは隣のペインを閉じるボタンになります。上限を下げても、今あるペイングループと登録ペインはそのまま開けます（それ以上は分割できません）。"
+                               Style="{StaticResource Help}" Margin="0,6,0,8" />
                     <CheckBox Content="ペインを閉じたときにタブも閉じる" IsChecked="{Binding PaneCloseClosesTab}" />
                 </StackPanel>
             </Grid>

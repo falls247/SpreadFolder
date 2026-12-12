@@ -115,6 +115,7 @@ public sealed partial class MainViewModel
                 {
                     TabKind.Recent => "・最近の履歴" + (string.IsNullOrEmpty(tab.Root) ? string.Empty : $"（{PathTools.Combine(tab.Root, tab.Path ?? string.Empty)}）"),
                     TabKind.Frequent => "・よく使う項目" + (string.IsNullOrEmpty(tab.Root) ? string.Empty : $"（{PathTools.Combine(tab.Root, tab.Path ?? string.Empty)}）"),
+                    TabKind.Browser => "・" + tab.Url,
                     _ => "・" + PathTools.Combine(tab.Root ?? string.Empty, tab.Path ?? string.Empty),
                 }
                 : "・（空のペイン）");
@@ -368,7 +369,8 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// The tab for a pane of a 登録ペイン: a fixed tab (opened if closed, moved to the saved place), an
-    /// open folder tab of that folder (<paramref name="reuse"/>), or a new folder tab with the saved view.
+    /// open folder tab of that folder (<paramref name="reuse"/>), or a new folder tab with the saved view;
+    /// a page: an open browser tab of that URL (<paramref name="reuse"/>), or a new browser tab.
     /// Taken out of the group it was in. Null for an entry that names no place.
     /// </summary>
     private TabLayoutViewModel? TabFor(OpenTabSetting saved, bool reuse, HashSet<TabLayoutViewModel> used)
@@ -404,6 +406,20 @@ public sealed partial class MainViewModel
             {
                 pane.IsStale = true; // a fixed tab's list is rebuilt each time it comes on screen
             }
+        }
+        else if (kind == TabKind.Browser)
+        {
+            if (saved.Url is not { } url || !WebAddress.IsShowable(url))
+            {
+                return null;
+            }
+
+            tab = reuse
+                ? Tabs.FirstOrDefault(t => t.IsBrowserTab && !used.Contains(t) && string.Equals(t.ActivePane.Url, url, StringComparison.Ordinal)
+                    && GroupOf(t.ActivePane)?.RegisteredPaneId is null)
+                : null;
+            tab ??= AddBrowserTab(url);
+            used.Add(tab);
         }
         else if (!located)
         {
