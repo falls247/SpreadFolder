@@ -171,6 +171,9 @@ public partial class SidebarView : UserControl
     /// <summary>A ブックマーク row was right-clicked (its menu).</summary>
     public event Action<BookmarkItemViewModel, FrameworkElement>? BookmarkContextMenu;
 
+    /// <summary>A ブックマーク row is dragged (pressed and moved past the drag distance): MainWindow runs the drag to a pane.</summary>
+    public event Action<BookmarkItemViewModel>? BookmarkDragRequested;
+
     /// <summary>A 登録ファイル row was clicked (the file opens).</summary>
     public event Action<RegisteredFileItemViewModel>? FileItemClicked;
 
@@ -503,6 +506,24 @@ public partial class SidebarView : UserControl
     {
         e.Handled = true;
         _pressedBookmark = BookmarkOf(sender);
+        _pressedAt = e.GetPosition(this);
+    }
+
+    private void OnBookmarkRowMove(object sender, MouseEventArgs e)
+    {
+        if (_pressedBookmark is not { } item || !ReferenceEquals(item, BookmarkOf(sender)) || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        Vector moved = e.GetPosition(this) - _pressedAt;
+        if (!FileDrag.IsDragGesture(moved.X, moved.Y, SystemParameters.MinimumHorizontalDragDistance, SystemParameters.MinimumVerticalDragDistance))
+        {
+            return;
+        }
+
+        _pressedBookmark = null; // a drag never opens the page on mouse up
+        BookmarkDragRequested?.Invoke(item);
     }
 
     private void OnBookmarkRowLeftUp(object sender, MouseButtonEventArgs e)

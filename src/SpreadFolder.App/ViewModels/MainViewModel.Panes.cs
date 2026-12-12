@@ -989,6 +989,62 @@ public sealed partial class MainViewModel
         await PutInPaneAsync(tab, pane);
     }
 
+    /// <summary>
+    /// A ブックマーク row may be dropped on <paramref name="pane"/> to show <paramref name="url"/> there: a pane on screen
+    /// that does not show that page already, and a URL a browser tab can show.
+    /// </summary>
+    public bool CanOpenPageInPane(PaneViewModel pane, string url) =>
+        IsVisible(pane) && WebAddress.IsShowable(url)
+        && (IsEmptyPane(pane) || !(pane.IsBrowserTab && string.Equals(pane.Url, url, StringComparison.Ordinal)));
+
+    /// <summary>
+    /// A ブックマーク row dropped on <paramref name="pane"/>: the same rules as a 登録フォルダ row (<see cref="OpenInPaneAsync"/>)
+    /// with a browser tab of the page. An empty pane (or the blank page of ＋) and a pane of the group on screen get the
+    /// browser tab (an open one of that URL when タブバーの重複を許可する is off, else a new one; <see cref="PutInPaneAsync"/>:
+    /// the tab the pane showed leaves the group and stays on the strip); a tab shown alone is left as it is and the page
+    /// opens as a click on the row opens it (<see cref="OpenBrowserTabAsync"/>).
+    /// </summary>
+    public async Task OpenPageInPaneAsync(PaneViewModel pane, string url)
+    {
+        if (!CanOpenPageInPane(pane, url))
+        {
+            return;
+        }
+
+        bool empty = IsEmptyPane(pane);
+        if (!empty && (_shownGroup is not { } group || !group.Layout.Contains(pane)))
+        {
+            await OpenBrowserTabAsync(url);
+            return;
+        }
+
+        if (empty)
+        {
+            ActivatePane(pane); // the blank page takes the tab only while it is the active pane (PutInPaneAsync)
+            if (!ReferenceEquals(ActivePane, pane))
+            {
+                return;
+            }
+        }
+
+        View?.CloseCascade();
+        Message.ClearPersistent();
+        var tab = Settings.AllowDuplicateTabs
+            ? null
+            : Tabs.FirstOrDefault(t => t.IsBrowserTab && string.Equals(t.ActivePane.Url, url, StringComparison.Ordinal));
+        if (tab is null)
+        {
+            tab = AddBrowserTab(url);
+        }
+        else if (ReferenceEquals(tab.ActivePane, pane))
+        {
+            return;
+        }
+
+        await PutInPaneAsync(tab, pane);
+        SaveLocations();
+    }
+
     // ---- collapsing a group on the strip ------------------------------------------------------------
 
     /// <summary>The group of <paramref name="tab"/> is collapsed on the strip.</summary>

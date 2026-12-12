@@ -38,6 +38,13 @@ public sealed class OutgoingDrag(DataObject data, IReadOnlyList<string> paths, b
     /// </summary>
     public string? RegisteredFolder { get; init; }
 
+    /// <summary>
+    /// A ブックマーク row's drag: its name (for the hint) and page. Dropped on a pane on screen the page opens there in a
+    /// browser tab, by the rules of <see cref="RegisteredFolder"/> (MainViewModel.OpenPageInPaneAsync). Another app gets
+    /// the URL as text.
+    /// </summary>
+    public (string Name, string Url)? Bookmark { get; init; }
+
     public DragDropEffects AllowedEffects => FileDragOut.EffectsFor(MoveAllowed);
 
     /// <summary>The drag really ran (<see cref="FileDragOut.Run"/> did not refuse it).</summary>

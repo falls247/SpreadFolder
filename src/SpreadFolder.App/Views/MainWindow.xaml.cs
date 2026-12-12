@@ -185,6 +185,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         Sidebar.PcHeaderContextMenu += OnPcHeaderContextMenu;
         Sidebar.ItemExplorerRequested += OnSidebarExplorer;
         Sidebar.ItemDragRequested += OnSidebarDrag;
+        Sidebar.BookmarkDragRequested += OnBookmarkDrag;
         Sidebar.Scrolled += () => _cascade.CloseAll();
         vm.DriveList.RowRemoved += row => _cascade.AnchorRemoved(row);
         vm.DriveList.Drives.CollectionChanged += (_, _) =>
@@ -2797,6 +2798,33 @@ public partial class MainWindow : Window, IMainView, ICardHost
         if (index is { } i)
         {
             _vm.MoveRegistered(item, i);
+        }
+    }
+
+    /// <summary>
+    /// A ブックマーク row is dragged: released on a pane on screen, its page opens there in a browser tab (MainWindow.PaneDrag.cs,
+    /// MainViewModel.OpenPageInPaneAsync); another app gets the URL as text. Nothing in the app takes it as files or registers it.
+    /// The pages on screen are hidden meanwhile, as for a 登録フォルダ row (a page would take the dropped text).
+    /// </summary>
+    private void OnBookmarkDrag(BookmarkItemViewModel item)
+    {
+        var data = new DataObject();
+        data.SetData(FileDrag.SourceFormat, FileDrag.SourceFormat);
+        data.SetData(DataFormats.UnicodeText, item.Url);
+        var drag = new OutgoingDrag(data, [], moveAllowed: false, intoFolders: false) { Bookmark = (item.Name, item.Url) };
+        _cascade.BeginDrag();
+        HidePagesForDrag(true);
+        try
+        {
+            FileDragOut.Run(Sidebar, drag, "bookmark row");
+        }
+        finally
+        {
+            HidePagesForDrag(false);
+            _cascade.EndDrag();
+            SetDropMark(null);
+            MarkDropView(null);
+            HideDropHint();
         }
     }
 

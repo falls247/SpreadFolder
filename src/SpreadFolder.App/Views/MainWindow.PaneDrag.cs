@@ -342,9 +342,11 @@ public partial class MainWindow
     /// <summary>
     /// Where a drag would open a folder in a pane (<see cref="EmptyPaneDropOf"/>): the pane (its view; null for a page
     /// alone, which has none), the check that finds the folder, the effect to answer, and whether the pane's tab is
-    /// replaced (a 登録フォルダ row over a pane that shows a tab) rather than an empty pane filled.
+    /// replaced (a 登録フォルダ row over a pane that shows a tab) rather than an empty pane filled. <c>Page</c>: a ブックマーク
+    /// row's drag, which opens its page instead (the probe is then not used).
     /// </summary>
-    private readonly record struct PaneFolderDrop(PaneView? View, PaneViewModel Pane, Task<FolderProbe> Probe, DragDropEffects Effect);
+    private readonly record struct PaneFolderDrop(PaneView? View, PaneViewModel Pane, Task<FolderProbe> Probe, DragDropEffects Effect,
+        (string Name, string Url)? Page = null);
 
     /// <summary>
     /// A drag over an empty pane that carries a folder (a folder card or row of another pane, a 登録フォルダ,
@@ -365,6 +367,14 @@ public partial class MainWindow
         }
 
         var view = PaneViewOf(e.OriginalSource as DependencyObject);
+        if (FileDragOut.Current is { Bookmark: { } page })
+        {
+            var target = view?.Pane ?? (IsOverPageAlone(e) ? _vm.ActivePane : null);
+            return target is not null && _vm.CanOpenPageInPane(target, page.Url)
+                ? new PaneFolderDrop(view, target, Task.FromResult(new FolderProbe(null, Unsure: false)), effect, page)
+                : null;
+        }
+
         if (FileDragOut.Current is { RegisteredFolder: { } registered })
         {
             var target = view?.Pane ?? (IsOverPageAlone(e) ? _vm.ActivePane : null);
@@ -400,9 +410,10 @@ public partial class MainWindow
     }
 
     /// <summary>What a drop of <paramref name="folder"/> on <paramref name="pane"/> would do, for the hint by the pointer.</summary>
-    private string OpenInPaneHint(PaneViewModel pane, string folder)
+    private string OpenInPaneHint(PaneViewModel pane, string folder) => OpenInPaneHintOf(pane, PathTools.DisplayName(folder));
+
+    private string OpenInPaneHintOf(PaneViewModel pane, string name)
     {
-        string name = PathTools.DisplayName(folder);
         return _vm.IsEmptyPane(pane) ? $"「{name}」をこのペインで開く"
             : _vm.IsSplit ? $"「{name}」でこのペインを置き換える"
             : $"「{name}」を新しいタブで開く";
@@ -456,6 +467,14 @@ public partial class MainWindow
 
         SetDropMark(null);
         e.Handled = true;
+        if (open.Page is { } page)
+        {
+            MarkDropView(open.View);
+            e.Effects = open.Effect;
+            ShowDropHint(OpenInPaneHintOf(open.Pane, page.Name));
+            return true;
+        }
+
         if (AnswerOf(open.Probe) is { Folder: null })
         {
             MarkDropView(null); // the time ran out: no drop here (OLE then sends no Drop)
@@ -490,11 +509,17 @@ public partial class MainWindow
 
         HideDropHint();
         _externalDrop = null;
-        e.Effects = AnswerOf(found.Probe) is { Folder: null } ? DragDropEffects.None : found.Effect;
+        e.Effects = found.Page is null && AnswerOf(found.Probe) is { Folder: null } ? DragDropEffects.None : found.Effect;
         e.Handled = true;
         if (FileDragOut.Current is { } own)
         {
             own.OpenedInPane = true; // nothing to move or watch afterwards
+        }
+
+        if (found.Page is { Url: var url })
+        {
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _ = _vm.OpenPageInPaneAsync(pane, url));
+            return true;
         }
 
         var probe = found.Probe;
