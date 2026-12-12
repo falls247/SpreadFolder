@@ -604,6 +604,26 @@ public class BookmarksStoreTests
         edited.Load();
         Assert.Equal(["a"], edited.Items.Select(b => b.Id));
     }
+
+    [Fact]
+    public void Add_AtAnIndex_InsertsThere_AndClampsOutOfRange()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("bookmarks.json");
+        var store = new BookmarksStore(file, FakeClock.Fixed());
+        store.Load();
+        store.Add("A", "https://a.example");
+        store.Add("B", "https://b.example");
+        store.Add("Top", "https://top.example", 0);
+        store.Add("Mid", "https://mid.example", 2);
+        store.Add("Last", "https://last.example", 99);
+        store.Add("First", "https://first.example", -1);
+        store.Flush();
+
+        var reloaded = new BookmarksStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.Equal(["First", "Top", "A", "Mid", "B", "Last"], reloaded.Items.Select(b => b.Name));
+    }
 }
 
 public class HistoryStoreTests

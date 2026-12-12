@@ -51,6 +51,18 @@ public partial class MainWindow
         }
 
         Sidebar.HideRegisterDropTargets();
+
+        // A browser tab over ブックマーク: released there, its page is bookmarked (a line between the rows shows where).
+        if (screen is { } overMarks && BookmarksTab(tab) && Sidebar.IsOverBookmarksArea(overMarks))
+        {
+            MarkDropView(null);
+            ShowSnapBar(false);
+            Sidebar.ShowBookmarksDropTargetAt(overMarks, out _);
+            return true;
+        }
+
+        Sidebar.HideBookmarksDropTargets();
+
         if (tab.IsBrowserTab || _vm.IsBrowserShown)
         {
             // A browser tab joins no group (MainViewModel.CanBeInGroup); over a page the snap bar would be hidden
@@ -93,6 +105,14 @@ public partial class MainWindow
             return false; // no pane took the tab: the strip's moves stand (CommitTabMove)
         }
 
+        if (BookmarksTab(tab) && Sidebar.IsOverBookmarksArea(screen))
+        {
+            Sidebar.ShowBookmarksDropTargetAt(screen, out int? at);
+            OnTabDraggedOverPanes(tab, null);
+            _vm.BookmarkDroppedTab(tab.ActivePane, at);
+            return false; // the tab stays where the strip's moves put it (CommitTabMove)
+        }
+
         bool target = OnTabDraggedOverPanes(tab, screen);
         var pane = _tabDropView?.Pane;
         var snap = _snapTarget;
@@ -125,6 +145,10 @@ public partial class MainWindow
     private static bool RegistersTab(TabLayoutViewModel tab) =>
         !tab.IsBrowserTab && tab.ActivePane.CurrentFolderPath is { } path
         && !NetworkPaths.IsVirtual(path) && !RecycleBinPaths.IsInBin(path);
+
+    /// <summary>A browser tab with a page (not a blank one): a drag of it onto ブックマーク bookmarks that page.</summary>
+    private static bool BookmarksTab(TabLayoutViewModel tab) =>
+        tab.IsBrowserTab && !string.IsNullOrEmpty(tab.ActivePane.Url);
 
     private void MarkDropView(PaneView? view)
     {

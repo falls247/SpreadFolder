@@ -704,6 +704,40 @@ public partial class SidebarView : UserControl
     /// </summary>
     public bool IsOverRegisteredArea(Point screen) => Contains(RegisteredHeader, screen) || Contains(RegisteredBody, screen);
 
+    /// <summary>
+    /// The ブックマーク section (its header or body, shown) is under <paramref name="screen"/> (physical pixels): a browser
+    /// tab dragged from the strip is bookmarked when released there.
+    /// </summary>
+    public bool IsOverBookmarksArea(Point screen) => Contains(BookmarksHeader, screen) || Contains(BookmarksBody, screen);
+
+    /// <summary>
+    /// Shows where a browser tab dragged from the strip would go in ブックマーク, the pointer at <paramref name="screen"/>
+    /// (physical pixels): over the rows a line between them, as 登録フォルダ (<paramref name="insertIndex"/> is the index
+    /// in <see cref="MainViewModel.Bookmarks"/>); over the header, a folded section or one without rows the whole
+    /// section is marked and <paramref name="insertIndex"/> is null (at the end).
+    /// </summary>
+    public void ShowBookmarksDropTargetAt(Point screen, out int? insertIndex)
+    {
+        insertIndex = null;
+        if (_vm?.BookmarksSection.IsExpanded == true && BookmarkRows.Items.Count > 0 && Contains(BookmarksBody, screen))
+        {
+            insertIndex = ShowRowTarget(BookmarkRows, BookmarksBody, BookmarksDropLine, BookmarksBody.PointFromScreen(screen));
+        }
+        else
+        {
+            BookmarksDropLine.Visibility = Visibility.Collapsed;
+        }
+
+        BookmarksDropMark.Visibility = insertIndex is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Hides what <see cref="ShowBookmarksDropTargetAt"/> showed.</summary>
+    public void HideBookmarksDropTargets()
+    {
+        BookmarksDropLine.Visibility = Visibility.Collapsed;
+        BookmarksDropMark.Visibility = Visibility.Collapsed;
+    }
+
     private static bool Contains(FrameworkElement element, Point screen)
     {
         if (!element.IsVisible || PresentationSource.FromVisual(element) is null)

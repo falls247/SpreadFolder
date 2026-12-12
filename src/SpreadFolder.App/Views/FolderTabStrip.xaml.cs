@@ -738,13 +738,75 @@ public partial class FolderTabStrip : UserControl
             }
 
             _overPanes = true;
+            SetSwapTarget(null);
             bool target = TabDraggedOverPanes?.Invoke(tab, Tabs.PointToScreen(p)) ?? false;
             Tabs.Cursor = target ? Cursors.Hand : Cursors.No;
             return;
         }
 
         EndOverPanes(tab);
-        MoveTowards(tab, p.X);
+
+        // Onto the middle of a tab of a pane group the dragged tab is not in: released there, the two swap
+        // (it holds still meanwhile). Nearer either edge it moves on along the strip, so it can still pass the group.
+        SetSwapTarget(SwapTargetAt(tab, p.X));
+        if (_swapTarget is null)
+        {
+            MoveTowards(tab, p.X);
+        }
+    }
+
+    /// <summary>The tab of a pane group a dragged tab would swap with (<see cref="SwapTargetAt"/>; null: none).</summary>
+    private TabLayoutViewModel? _swapTarget;
+
+    /// <summary>The share of a group's tab, at each edge, where a dragged tab moves past it rather than swapping with it.</summary>
+    private const double SwapEdgeShare = 0.25;
+
+    /// <summary>
+    /// The tab of a pane group under <paramref name="x"/> (strip coordinates) that <paramref name="tab"/> would swap
+    /// with: in the middle of it (not within <see cref="SwapEdgeShare"/> of its edges), shown on the strip (not in a
+    /// collapsed group) and of a group the dragged tab is not in (MainViewModel.CanSwapIntoGroup).
+    /// </summary>
+    private TabLayoutViewModel? SwapTargetAt(TabLayoutViewModel tab, double x)
+    {
+        if (_vm is null)
+        {
+            return null;
+        }
+
+        foreach (var each in _vm.Tabs)
+        {
+            if (!each.IsGrouped || each.IsCollapsedHead || each.IsCollapsedHidden || EdgesOf(each) is not { } edges)
+            {
+                continue;
+            }
+
+            double margin = (edges.Right - edges.Left) * SwapEdgeShare;
+            if (x >= edges.Left + margin && x <= edges.Right - margin)
+            {
+                return _vm.CanSwapIntoGroup(tab, each) ? each : null;
+            }
+        }
+
+        return null;
+    }
+
+    private void SetSwapTarget(TabLayoutViewModel? target)
+    {
+        if (ReferenceEquals(target, _swapTarget))
+        {
+            return;
+        }
+
+        if (_swapTarget is { } old)
+        {
+            old.IsSwapTarget = false;
+        }
+
+        _swapTarget = target;
+        if (target is not null)
+        {
+            target.IsSwapTarget = true;
+        }
     }
 
     /// <summary>The element pressed is (in) the bar over a pane group's tabs.</summary>
@@ -812,6 +874,7 @@ public partial class FolderTabStrip : UserControl
 
     private void EndDragVisuals()
     {
+        SetSwapTarget(null);
         _ghost?.End();
         _ghost = null;
         if (_groupDrag)
@@ -935,6 +998,7 @@ public partial class FolderTabStrip : UserControl
         bool group = _groupDrag;
         bool onBar = _pressOnBar;
         bool onName = _pressOnName;
+        var swap = _swapTarget; // EndDragVisuals forgets it
         var tab = _pressed;
         _pressOnBar = _pressOnName = false;
         _moving = false; // before the capture goes: LostMouseCapture must not end the drag a second time
@@ -1009,6 +1073,13 @@ public partial class FolderTabStrip : UserControl
         }
 
         EndOverPanes(tab);
+        if (swap is not null && _vm.CanSwapIntoGroup(tab, swap))
+        {
+            _ = _vm.SwapIntoGroupAsync(tab, swap); // shows the group with the tab in the member's pane
+            RevealSelected();
+            return;
+        }
+
         _vm.CommitTabMove(tab); // the moves on the strip stand
 
         if (select && _vm.Tabs.Contains(tab))

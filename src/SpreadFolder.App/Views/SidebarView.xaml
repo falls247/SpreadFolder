@@ -398,7 +398,7 @@
                     Visibility="Collapsed" IsHitTestVisible="False" />
         </Grid>
 
-        <DockPanel Grid.Row="8" Margin="6,2,6,0" Background="Transparent">
+        <DockPanel x:Name="BookmarksHeader" Grid.Row="8" Margin="6,2,6,0" Background="Transparent">
             <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Width="30" Height="28" FontSize="14" Content="&#xE710;" Margin="2,0,0,0"
                     ToolTip="ブックマークに追加（表示中の Web ページ、なければ URL を入力。Ctrl + D）" AutomationProperties.Name="ブックマークに追加"
                     Command="{Binding AddBookmarkCommand}" />
@@ -406,17 +406,26 @@
                     Tag="{Binding DataContext.BookmarksCountText, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" />
         </DockPanel>
 
-        <!-- The rows of ブックマーク (no drop target, no drag: the row menu moves a row up / down). -->
+        <!-- The rows of ブックマーク (no drag of a row: the row menu moves a row up / down; a browser tab from the strip drops between them). -->
         <Grid x:Name="BookmarksBody" Grid.Row="9" Background="Transparent" Visibility="{Binding BookmarksSection.IsExpanded, Converter={StaticResource BoolToVis}}">
             <ScrollViewer x:Name="BookmarksScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <ItemsControl ItemsSource="{Binding Bookmarks}" ItemTemplate="{StaticResource BookmarkRow}" Focusable="False" Margin="6,2,6,8" />
+                <ItemsControl x:Name="BookmarkRows" ItemsSource="{Binding Bookmarks}" ItemTemplate="{StaticResource BookmarkRow}" Focusable="False" Margin="6,2,6,8" />
             </ScrollViewer>
 
             <TextBlock Margin="14,4,12,8" VerticalAlignment="Top" TextWrapping="Wrap" FontSize="{DynamicResource Size.Sidebar.HintFont}"
                        Foreground="{DynamicResource Brush.Muted}" IsHitTestVisible="False"
                        Text="Web ページのタブで Ctrl + D、または見出しの右のボタンで追加できます"
                        Visibility="{Binding HasNoBookmarks, Converter={StaticResource BoolToVis}}" />
+
+            <!-- where a browser tab dragged from the strip lands among the rows (ShowBookmarksDropTargetAt) -->
+            <Border x:Name="BookmarksDropLine" Height="2" CornerRadius="1" Margin="8,0" VerticalAlignment="Top" Background="{DynamicResource Brush.Accent}"
+                    Visibility="Collapsed" IsHitTestVisible="False" />
         </Grid>
+
+        <!-- a browser tab dragged from the strip is over ブックマーク's header (or the section has no rows to place it between): released, its page goes at the end -->
+        <Border x:Name="BookmarksDropMark" Grid.Row="8" Grid.RowSpan="2" Margin="4,0" CornerRadius="6" BorderThickness="2"
+                BorderBrush="{DynamicResource Brush.Accent}" Background="{DynamicResource Brush.AccentSoft}" Opacity="0.6"
+                Visibility="Collapsed" IsHitTestVisible="False" />
 
         <Button Grid.Row="10" Margin="6,2,6,0" Style="{StaticResource SectionHeader}" DataContext="{Binding PcSection}"
                 MouseRightButtonUp="OnPcHeaderRightUp" ToolTip="クリックで折りたたむ / 開く（右クリックでエクスプローラーで開く）" />
