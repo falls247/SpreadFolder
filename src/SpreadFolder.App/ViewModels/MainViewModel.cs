@@ -525,10 +525,12 @@ public sealed partial class MainViewModel : ObservableObject
             TabKind kind = TabKinds.FromSetting(entry.Kind);
             if (kind == TabKind.Browser)
             {
-                // Normalize kept only a showable url. restoredOf stays null: no pane group shows a browser tab.
+                // Normalize kept only a showable url. A pane group may show it as any other tab (restoredOf).
                 if (entry.Url is { } url)
                 {
-                    AddBrowserTab(url).IsShortened = entry.Shortened == true;
+                    var page = AddBrowserTab(url);
+                    page.IsShortened = entry.Shortened == true;
+                    restoredOf[i] = page.ActivePane;
                 }
 
                 continue;
@@ -5017,6 +5019,11 @@ public sealed partial class MainViewModel : ObservableObject
 
         ShortTabChars = after.ShortTabChars; // the strip's shortened names follow at once
         AutoShortenTabs = after.AutoShortenTabs; // the strip fits its tabs again
+        if (before.MaxPanes != after.MaxPanes)
+        {
+            OnPaneLimitChanged(); // the groups stay as they are; the split buttons and the snap bar follow the limit
+        }
+
         if (before.Theme != after.Theme)
         {
             View?.ApplyTheme(AppThemes.FromSetting(after.Theme));

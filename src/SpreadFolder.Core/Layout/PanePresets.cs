@@ -7,13 +7,20 @@ namespace SpreadFolder.Core.Layout;
 /// </summary>
 public static class PanePresets
 {
-    // 左右 2, 上下 2, 左右 3, 左 + 右の上下, 左の上下 + 右, 2 × 2
-    private static readonly int[] s_zones = [2, 2, 3, 3, 3, 4];
+    // 左右 2, 上下 2, 左右 3, 左 + 右の上下, 左の上下 + 右, 2 × 2, 3 × 2, 4 × 2
+    private static readonly int[] s_zones = [2, 2, 3, 3, 3, 4, 6, 8];
 
     public static int Count => s_zones.Length;
 
-    /// <summary>How many panes <paramref name="preset"/> has (never more than <see cref="PaneRules.MaxPanes"/>).</summary>
+    /// <summary>How many panes <paramref name="preset"/> has (never more than <see cref="PaneRules.PaneLimitMax"/>).</summary>
     public static int ZoneCount(int preset) => s_zones[preset];
+
+    /// <summary>The presets a window allowed <paramref name="maxPanes"/> panes offers (no more zones than that), in order.</summary>
+    public static IReadOnlyList<int> Available(int maxPanes)
+    {
+        int max = PaneRules.ClampPaneLimit(maxPanes);
+        return Enumerable.Range(0, s_zones.Length).Where(p => s_zones[p] <= max).ToList();
+    }
 
     /// <summary>
     /// The layout of <paramref name="preset"/> with <paramref name="panes"/> in its zones, in reading
@@ -35,6 +42,10 @@ public static class PanePresets
         PaneNode<T> L(int i) => new PaneLeaf<T>(panes[i]);
         static PaneNode<T> S(SplitAxis axis, double ratio, PaneNode<T> first, PaneNode<T> second) => new PaneSplit<T>(axis, ratio, first, second);
         const SplitAxis C = SplitAxis.Columns, R = SplitAxis.Rows;
+
+        // one row of three (a third each) or four (a quarter each) zones from zone i
+        PaneNode<T> Three(int i) => S(C, 1.0 / 3, L(i), S(C, 0.5, L(i + 1), L(i + 2)));
+        PaneNode<T> Four(int i) => S(C, 0.5, S(C, 0.5, L(i), L(i + 1)), S(C, 0.5, L(i + 2), L(i + 3)));
         var root = preset switch
         {
             0 => S(C, 0.5, L(0), L(1)),
@@ -42,7 +53,9 @@ public static class PanePresets
             2 => S(C, 1.0 / 3, L(0), S(C, 0.5, L(1), L(2))),
             3 => S(C, 0.5, L(0), S(R, 0.5, L(1), L(2))),
             4 => S(C, 0.5, S(R, 0.5, L(0), L(1)), L(2)),
-            _ => S(R, 0.5, S(C, 0.5, L(0), L(1)), S(C, 0.5, L(2), L(3))),
+            5 => S(R, 0.5, S(C, 0.5, L(0), L(1)), S(C, 0.5, L(2), L(3))),
+            6 => S(R, 0.5, Three(0), Three(3)),
+            _ => S(R, 0.5, Four(0), Four(4)),
         };
         return new PaneLayout<T>(root);
     }

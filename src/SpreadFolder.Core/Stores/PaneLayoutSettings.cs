@@ -11,7 +11,7 @@ namespace SpreadFolder.Core.Stores;
 /// (<see cref="AppSettings.PaneGroups"/>: leaves <c>pane</c> = an index into <see cref="AppSettings.OpenTabs"/>,
 /// or <c>empty</c>), a registered pane (registered_panes.json: leaves <c>tab</c> = the tab itself, or
 /// <c>empty</c>) and the old <see cref="AppSettings.SplitLayout"/> (leaves <c>pane</c> only, read for
-/// migration). The shape rules are the same for all: 2 to <see cref="PaneRules.MaxPanes"/> leaves, every
+/// migration). The shape rules are the same for all: 2 to <see cref="PaneRules.PaneLimitMax"/> leaves, every
 /// split has a known <see cref="PaneNodeSetting.Split"/>, both children and nothing of a leaf.
 /// </summary>
 public static class PaneLayoutSettings
@@ -40,7 +40,7 @@ public static class PaneLayoutSettings
 
     /// <summary>
     /// Whether <paramref name="node"/> is a split of some of <paramref name="itemCount"/> items (the open
-    /// tabs) in the form of the old <see cref="AppSettings.SplitLayout"/>: 2 to <see cref="PaneRules.MaxPanes"/>
+    /// tabs) in the form of the old <see cref="AppSettings.SplitLayout"/>: 2 to <see cref="PaneRules.PaneLimitMax"/>
     /// leaves, every leaf has an index in range and no children, no index twice. Items without a leaf are
     /// fine (tabs that are not shown).
     /// </summary>
@@ -52,7 +52,7 @@ public static class PaneLayoutSettings
 
     /// <summary>
     /// Whether <paramref name="node"/> is a pane group of settings.json for <paramref name="itemCount"/>
-    /// open tabs: 2 to <see cref="PaneRules.MaxPanes"/> leaves, each an index in range (no index twice) or
+    /// open tabs: 2 to <see cref="PaneRules.PaneLimitMax"/> leaves, each an index in range (no index twice) or
     /// an empty pane, and at least one of them an index (a group of empty panes only is no group).
     /// </summary>
     public static bool IsValidGroup(PaneNodeSetting? node, int itemCount)
@@ -67,7 +67,7 @@ public static class PaneLayoutSettings
     }
 
     /// <summary>
-    /// Whether <paramref name="node"/> is a registered pane's layout: 2 to <see cref="PaneRules.MaxPanes"/>
+    /// Whether <paramref name="node"/> is a registered pane's layout: 2 to <see cref="PaneRules.PaneLimitMax"/>
     /// leaves, each a tab (<see cref="IsValidSavedTab"/>; 最近の履歴 and よく使う項目 at most once each, as
     /// on the tab strip) or an empty pane, and at least one of them a tab.
     /// </summary>
@@ -86,7 +86,7 @@ public static class PaneLayoutSettings
                 case LeafKind.Tab when IsValidSavedTab(n.Tab!):
                     string kind = TabKindOf(n.Tab!.Kind)!;
                     tabs++;
-                    return kind == AppSettings.TabFolder || fixedKinds.Add(kind);
+                    return kind is AppSettings.TabFolder or AppSettings.TabBrowser || fixedKinds.Add(kind);
                 default:
                     return false;
             }
@@ -189,12 +189,14 @@ public static class PaneLayoutSettings
 
     /// <summary>
     /// Whether <paramref name="tab"/> can be a leaf of a registered pane: a known kind (none: a folder tab),
-    /// a root for a folder tab and a path that does not climb out of its root.
+    /// a root for a folder tab and a path that does not climb out of its root; a browser tab, a page it can
+    /// show (<see cref="WebAddress.IsShowable"/>).
     /// </summary>
     private static bool IsValidSavedTab(OpenTabSetting tab) =>
         TabKindOf(tab.Kind) is { } kind
-        && (kind != AppSettings.TabFolder || !string.IsNullOrWhiteSpace(tab.Root))
-        && PathTools.IsSafeRel(tab.Path);
+        && (kind == AppSettings.TabBrowser
+            ? WebAddress.IsShowable(tab.Url)
+            : (kind != AppSettings.TabFolder || !string.IsNullOrWhiteSpace(tab.Root)) && PathTools.IsSafeRel(tab.Path));
 
     /// <summary>The written kind of a tab (case and spaces ignored, none: a folder tab); null when unknown.</summary>
     private static string? TabKindOf(string? kind) => kind?.Trim().ToLowerInvariant() switch
@@ -202,6 +204,7 @@ public static class PaneLayoutSettings
         null or AppSettings.TabFolder => AppSettings.TabFolder,
         AppSettings.TabRecent => AppSettings.TabRecent,
         AppSettings.TabFrequent => AppSettings.TabFrequent,
+        AppSettings.TabBrowser => AppSettings.TabBrowser,
         _ => null,
     };
 
@@ -218,7 +221,7 @@ public static class PaneLayoutSettings
     /// <summary>
     /// Whether <paramref name="node"/> has the shape every tree needs (see <see cref="PaneLayoutSettings"/>)
     /// and every leaf passes <paramref name="leafOk"/> (asked in reading order, never for more than
-    /// <see cref="PaneRules.MaxPanes"/> leaves).
+    /// <see cref="PaneRules.PaneLimitMax"/> leaves).
     /// </summary>
     private static bool IsTree(PaneNodeSetting? node, Func<PaneNodeSetting, bool> leafOk)
     {
@@ -232,14 +235,14 @@ public static class PaneLayoutSettings
 
         bool Check(PaneNodeSetting n, int depth)
         {
-            if (depth >= PaneRules.MaxPanes)
+            if (depth >= PaneRules.PaneLimitMax)
             {
-                return false; // a tree of MaxPanes leaves is never this deep
+                return false; // a tree of PaneLimitMax leaves is never this deep
             }
 
             if (n.Split is null)
             {
-                return n.First is null && n.Second is null && ++leaves <= PaneRules.MaxPanes && leafOk(n);
+                return n.First is null && n.Second is null && ++leaves <= PaneRules.PaneLimitMax && leafOk(n);
             }
 
             return AxisOf(n.Split) is not null && n.Pane is null && n.Tab is null && n.Empty is null or false
@@ -320,6 +323,12 @@ public static class PaneLayoutSettings
             if (leaf.Tab is not { } tab)
             {
                 return PaneNodeSetting.EmptyLeaf();
+            }
+
+            if (TabKindOf(tab.Kind) == AppSettings.TabBrowser)
+            {
+                // a page: its URL only (the root and path stay empty, as in open_tabs)
+                return new PaneNodeSetting { Tab = new OpenTabSetting { Kind = AppSettings.TabBrowser, Root = string.Empty, Path = string.Empty, Url = tab.Url } };
             }
 
             bool blankRoot = string.IsNullOrWhiteSpace(tab.Root);

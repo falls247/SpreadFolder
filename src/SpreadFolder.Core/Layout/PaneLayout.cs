@@ -379,7 +379,7 @@ public enum SplitRefusal
 {
     None,
 
-    /// <summary>The window already has <see cref="PaneRules.MaxPanes"/> panes.</summary>
+    /// <summary>The window already has as many panes as the limit (設定 max_panes).</summary>
     TooManyPanes,
 
     /// <summary>Side by side, the two halves would be narrower than <see cref="PaneRules.MinWidth"/>.</summary>
@@ -395,7 +395,19 @@ public enum SplitRefusal
 /// </summary>
 public static class PaneRules
 {
-    public const int MaxPanes = 4;
+    /// <summary>Range of the pane limit a window may have (設定 max_panes): the least and the most a user may choose.</summary>
+    public const int PaneLimitMin = 2;
+
+    /// <summary>
+    /// The most panes any layout may have, whatever the setting: the saved trees are checked against it
+    /// (a group kept after the setting was lowered stays) and the panes' colours are numbered up to it.
+    /// </summary>
+    public const int PaneLimitMax = 8;
+
+    public const int PaneLimitDefault = 4;
+
+    /// <summary><paramref name="value"/> pulled into <see cref="PaneLimitMin"/>–<see cref="PaneLimitMax"/>.</summary>
+    public static int ClampPaneLimit(int value) => Math.Clamp(value, PaneLimitMin, PaneLimitMax);
 
     public const double MinWidth = 280;
 
@@ -411,10 +423,13 @@ public static class PaneRules
 
     public const double DefaultRatio = 0.5;
 
-    /// <summary>Whether a pane of <paramref name="paneWidth"/> × <paramref name="paneHeight"/> in a split of <paramref name="paneCount"/> panes can be split along <paramref name="axis"/>.</summary>
-    public static SplitRefusal CanSplit(int paneCount, double paneWidth, double paneHeight, SplitAxis axis)
+    /// <summary>
+    /// Whether a pane of <paramref name="paneWidth"/> × <paramref name="paneHeight"/> in a split of <paramref name="paneCount"/>
+    /// panes can be split along <paramref name="axis"/>, at most <paramref name="maxPanes"/> panes (pulled into range) being allowed.
+    /// </summary>
+    public static SplitRefusal CanSplit(int paneCount, int maxPanes, double paneWidth, double paneHeight, SplitAxis axis)
     {
-        if (paneCount >= MaxPanes)
+        if (paneCount >= ClampPaneLimit(maxPanes))
         {
             return SplitRefusal.TooManyPanes;
         }

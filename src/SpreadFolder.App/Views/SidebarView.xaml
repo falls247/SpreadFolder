@@ -264,12 +264,13 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- A row of ブックマーク: the globe and the name (the tooltip adds the URL); a click opens the page in a browser tab. -->
+        <!-- A row of ブックマーク: the globe and the name (the tooltip adds the URL); a click opens the page in a browser tab, a drag puts it in a pane. -->
         <DataTemplate x:Key="BookmarkRow" DataType="{x:Type vm:BookmarkItemViewModel}">
             <Border x:Name="Row" Height="{DynamicResource Size.Sidebar.Row}" CornerRadius="6" Padding="8,0,6,0" Background="Transparent" Cursor="Hand"
                     ToolTip="{Binding ToolTipText}" ToolTipService.InitialShowDelay="900" ToolTipService.Placement="Mouse"
                     AutomationProperties.Name="{Binding Name}"
-                    MouseLeftButtonDown="OnBookmarkRowLeftDown" MouseLeftButtonUp="OnBookmarkRowLeftUp" MouseRightButtonUp="OnBookmarkRowRightUp">
+                    MouseLeftButtonDown="OnBookmarkRowLeftDown" MouseLeftButtonUp="OnBookmarkRowLeftUp" MouseRightButtonUp="OnBookmarkRowRightUp"
+                    MouseMove="OnBookmarkRowMove">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="24" />

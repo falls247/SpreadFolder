@@ -7,7 +7,7 @@ namespace SpreadFolder.ViewModels;
 
 // ---- panes: groups of tabs shown side by side ------------------------------------------------------
 //
-// A pane group is one layout of the window (2 to PaneRules.MaxPanes panes). Its leaves are the panes of
+// A pane group is one layout of the window (2 to PaneLimit panes, 設定 max_panes). Its leaves are the panes of
 // tabs of the strip, or empty panes (made by a split, filled by the next tab picked while one is
 // active). There may be several groups; a tab is in at most one. A group's tabs stand together on the
 // strip in the reading order of its leaves (ArrangeGroupTabs). Picking a tab of a group shows its group;
@@ -78,20 +78,39 @@ public sealed partial class MainViewModel
     /// <summary>The tab strip's ＋ can open a blank page (not while one is shown).</summary>
     public bool CanAddBlankPane => !IsBlankPane;
 
-    /// <summary>The group on screen has <see cref="PaneRules.MaxPanes"/> panes: the toolbar's split buttons close a pane instead.</summary>
-    public bool IsPaneLimitReached => _shownGroup is { } group && group.Layout.Panes.Count >= PaneRules.MaxPanes;
+    /// <summary>
+    /// The most panes a split makes (設定 max_panes, <see cref="PaneRules.PaneLimitMin"/>–<see cref="PaneRules.PaneLimitMax"/>).
+    /// A group with more (kept after the setting was lowered, or opened from a registered pane) stays as it is.
+    /// </summary>
+    public int PaneLimit => PaneRules.ClampPaneLimit(Settings.MaxPanes);
+
+    /// <summary>The group on screen has <see cref="PaneLimit"/> panes (or more): the toolbar's split buttons close a pane instead.</summary>
+    public bool IsPaneLimitReached => _shownGroup is { } group && group.Layout.Panes.Count >= PaneLimit;
 
     /// <summary>The active pane can split now (the menus): something is on screen and the group has room (the blank page of ＋ does not split).</summary>
-    public bool CanSplit => HasPanes && !IsPaneLimitReached && !IsBlankPane && CanBeInGroup(ActivePane);
+    public bool CanSplit => HasPanes && !IsPaneLimitReached && !IsBlankPane;
 
-    /// <summary>
-    /// <paramref name="pane"/> may be a pane of a pane group: every pane but a browser tab's (its WebView2 is a window of
-    /// its own, shown alone: Views/BrowserView). Every way into a group checks this; settings.json and registered_panes.json
-    /// never hold one in a group either (AppSettings.NormalizeOpenTabs, PaneLayoutSettings.IsValidSaved).
-    /// </summary>
-    public static bool CanBeInGroup(PaneViewModel pane) => !pane.IsBrowserTab;
+    private string PaneLimitMessage => $"ペインは {PaneLimit} 個まで並べられます（設定の「ペイン」で変えられます）。";
 
-    private const string BrowserNotInGroup = "Web ページのタブはペインに分割できません。";
+    /// <summary>The toolbar's split buttons at the pane limit: what they close (their tooltips).</summary>
+    public string CloseRightPaneTip => $"右（なければ左）のペインを閉じる（ペインは {PaneLimit} 個まで）";
+
+    public string CloseLowerPaneTip => $"下（なければ上）のペインを閉じる（ペインは {PaneLimit} 個まで）";
+
+    /// <summary>設定 max_panes changed (OK of the settings): what depends on the limit is announced again.</summary>
+    private void OnPaneLimitChanged()
+    {
+        OnPropertyChanged(nameof(PaneLimit));
+        OnPropertyChanged(nameof(CloseRightPaneTip));
+        OnPropertyChanged(nameof(CloseLowerPaneTip));
+        OnPropertyChanged(nameof(IsPaneLimitReached));
+        OnPropertyChanged(nameof(CanSplit));
+        SplitPaneCommand.NotifyCanExecuteChanged();
+        PaneLimitChanged?.Invoke();
+    }
+
+    /// <summary>The pane limit changed: the window draws the snap bar's layouts again (MainWindow.PaneDrag.cs).</summary>
+    public event Action? PaneLimitChanged;
 
     /// <summary>The panes on screen that show a tab (empty panes have nothing to load or refresh); none while no tab is open.</summary>
     public IReadOnlyList<PaneViewModel> VisiblePanes =>
@@ -116,7 +135,7 @@ public sealed partial class MainViewModel
         ?? new[] { RecentTab, FrequentTab }.FirstOrDefault(t => ReferenceEquals(t.ActivePane, pane))
         ?? _emptyTabs.GetValueOrDefault(pane);
 
-    /// <summary>The colour of the pane of <paramref name="pane"/> (0 to <see cref="PaneRules.MaxPanes"/> − 1; −1 outside a group).</summary>
+    /// <summary>The colour of the pane of <paramref name="pane"/> (0 to <see cref="PaneRules.PaneLimitMax"/> − 1; −1 outside a group).</summary>
     public int SlotOf(PaneViewModel pane) => TabOf(pane)?.PaneSlot ?? -1;
 
     private PaneGroup? GroupOf(PaneViewModel pane) => _groups.FirstOrDefault(g => g.Layout.Contains(pane));
@@ -227,7 +246,7 @@ public sealed partial class MainViewModel
             var used = new HashSet<int>();
             foreach (var tab in tabs)
             {
-                if (tab.PaneSlot >= PaneRules.MaxPanes || !used.Add(tab.PaneSlot))
+                if (tab.PaneSlot >= PaneRules.PaneLimitMax || !used.Add(tab.PaneSlot))
                 {
                     tab.PaneSlot = -1;
                 }
@@ -333,7 +352,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        if (_shownGroup is { } shown && IsEmptyPane(ActivePane) && shown.Layout.Contains(ActivePane) && !tab.IsPlaceholder && CanBeInGroup(pane))
+        if (_shownGroup is { } shown && IsEmptyPane(ActivePane) && shown.Layout.Contains(ActivePane) && !tab.IsPlaceholder)
         {
             SetGroupLayout(shown, shown.Layout.Replace(ActivePane, pane));
             return;
@@ -360,7 +379,7 @@ public sealed partial class MainViewModel
         return SplitActivePaneAsync(axis);
     }
 
-    private bool CanSplitPane(SplitAxis axis) => HasPanes && !IsBlankPane && CanBeInGroup(ActivePane) && (!IsPaneLimitReached || PaneAlong(axis) is not null);
+    private bool CanSplitPane(SplitAxis axis) => HasPanes && !IsBlankPane && (!IsPaneLimitReached || PaneAlong(axis) is not null);
 
     /// <summary>
     /// The pane the split button of <paramref name="axis"/> closes at the pane limit: the one right of
@@ -467,7 +486,7 @@ public sealed partial class MainViewModel
     /// (<see cref="SplitAxis.Columns"/>) or below (<see cref="SplitAxis.Rows"/>) it and becomes the active
     /// pane; the next tab picked fills it. A tab shown alone starts a new group with it. Any pane can
     /// split, whatever it shows and however small it is (the panes shrink together); refused only at
-    /// <see cref="PaneRules.MaxPanes"/> panes.
+    /// <see cref="PaneLimit"/> panes.
     /// </summary>
     public Task SplitActivePaneAsync(SplitAxis axis)
     {
@@ -476,15 +495,9 @@ public sealed partial class MainViewModel
             return Task.CompletedTask;
         }
 
-        if (!CanBeInGroup(ActivePane))
-        {
-            Message.Info(BrowserNotInGroup);
-            return Task.CompletedTask;
-        }
-
         if (IsPaneLimitReached)
         {
-            Message.Info($"ペインは {PaneRules.MaxPanes} 個まで並べられます。");
+            Message.Info(PaneLimitMessage);
             return Task.CompletedTask;
         }
 
@@ -512,7 +525,7 @@ public sealed partial class MainViewModel
     /// <summary>The tab strip's menu can split <paramref name="tab"/>'s pane: its group (if any) has room.</summary>
     public bool CanSplitTab(TabLayoutViewModel tab)
     {
-        if (!Tabs.Contains(tab) || !CanBeInGroup(tab.ActivePane))
+        if (!Tabs.Contains(tab))
         {
             return false;
         }
@@ -520,7 +533,7 @@ public sealed partial class MainViewModel
         // the group it is in, or the one it would fill when it is shown (an empty pane is active)
         var group = GroupOf(tab.ActivePane)
             ?? (_shownGroup is { } shown && IsEmptyPane(ActivePane) && shown.Layout.Contains(ActivePane) ? shown : null);
-        return group is null || group.Layout.Panes.Count < PaneRules.MaxPanes;
+        return group is null || group.Layout.Panes.Count < PaneLimit;
     }
 
     /// <summary>The tab strip's menu: <paramref name="tab"/> is shown first, then its pane splits.</summary>
@@ -533,7 +546,7 @@ public sealed partial class MainViewModel
 
         if (!CanSplitTab(tab))
         {
-            Message.Info(CanBeInGroup(tab.ActivePane) ? $"ペインは {PaneRules.MaxPanes} 個まで並べられます。" : BrowserNotInGroup);
+            Message.Info(PaneLimitMessage);
             return;
         }
 
@@ -717,7 +730,7 @@ public sealed partial class MainViewModel
 
     /// <summary>「選択中のペインに入れる」 can put <paramref name="tab"/> in <see cref="PutTarget"/> (a group exists and the tab is not that pane's).</summary>
     public bool CanPutInActivePane(TabLayoutViewModel tab) =>
-        Tabs.Contains(tab) && CanBeInGroup(tab.ActivePane) && PutTarget is { } target && !ReferenceEquals(target, tab.ActivePane);
+        Tabs.Contains(tab) && PutTarget is { } target && !ReferenceEquals(target, tab.ActivePane);
 
     /// <summary>The tab strip's menu 「選択中のペインに入れる」.</summary>
     public Task PutInActivePaneAsync(TabLayoutViewModel tab) =>
@@ -725,11 +738,10 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// A tab dragged on the strip onto <paramref name="member"/>, a tab of a pane group that
-    /// <paramref name="tab"/> is not in, would swap with it (<see cref="SwapIntoGroupAsync"/>). Not a browser tab
-    /// (<see cref="CanBeInGroup"/>): it stays a move on the strip.
+    /// <paramref name="tab"/> is not in, would swap with it (<see cref="SwapIntoGroupAsync"/>). A browser tab as any other.
     /// </summary>
     public bool CanSwapIntoGroup(TabLayoutViewModel tab, TabLayoutViewModel member) =>
-        !ReferenceEquals(tab, member) && Tabs.Contains(tab) && Tabs.Contains(member) && CanBeInGroup(tab.ActivePane)
+        !ReferenceEquals(tab, member) && Tabs.Contains(tab) && Tabs.Contains(member)
         && GroupOf(member.ActivePane) is { } group && !ReferenceEquals(GroupOf(tab.ActivePane), group);
 
     /// <summary>
@@ -769,12 +781,6 @@ public sealed partial class MainViewModel
 
         if (!Tabs.Contains(tab) || ReferenceEquals(pane, target) || GroupOf(target) is not { } group)
         {
-            return;
-        }
-
-        if (!CanBeInGroup(pane))
-        {
-            Message.Info(BrowserNotInGroup);
             return;
         }
 
@@ -843,12 +849,6 @@ public sealed partial class MainViewModel
             return;
         }
 
-        if (!CanBeInGroup(tab.ActivePane))
-        {
-            Message.Info(BrowserNotInGroup);
-            return;
-        }
-
         View?.CloseCascade();
         Message.ClearPersistent();
         foreach (var shown in VisiblePanes)
@@ -858,7 +858,7 @@ public sealed partial class MainViewModel
 
         var pane = tab.ActivePane;
         var group = _shownGroup;
-        var others = VisiblePanes.Where(p => !ReferenceEquals(p, pane) && CanBeInGroup(p)).ToList(); // a browser tab shown alone stays out
+        var others = VisiblePanes.Where(p => !ReferenceEquals(p, pane)).ToList();
         if (GroupOf(pane) is { } own && !ReferenceEquals(own, group))
         {
             TakeOutOfGroup(pane, keepEmpty: false, out _);
@@ -929,6 +929,119 @@ public sealed partial class MainViewModel
         var tab = AddFolderTab(new NavLocation(TabKind.Folder, PathTools.NormalizeOrSelf(folder), string.Empty));
         InheritViewState(tab.ActivePane);
         await ShowTabAsync(tab); // fills the active empty pane (PlaceInSplit)
+        SaveLocations();
+    }
+
+    /// <summary>
+    /// A 登録フォルダ row may be dropped on <paramref name="pane"/> to open <paramref name="folder"/> there: a pane on
+    /// screen (an empty one, a tab's of the group, the tab shown alone) that does not show that folder already.
+    /// </summary>
+    public bool CanOpenInPane(PaneViewModel pane, string folder) =>
+        IsVisible(pane) && (IsEmptyPane(pane) || !PathTools.PathEquals(pane.CurrentFolderPath, folder));
+
+    /// <summary>
+    /// A 登録フォルダ row dropped on <paramref name="pane"/>: an empty pane opens the folder (<see cref="OpenInEmptyPaneAsync"/>);
+    /// a pane of the group on screen is replaced by a tab of the folder (an open one when タブバーの重複を許可する is off,
+    /// else a new one with the replaced pane's view), the tab it showed leaves the group and stays on the strip, as when a
+    /// tab is dragged onto a pane (<see cref="PutInPaneAsync"/>; a browser tab's pane too); a tab shown alone (or the blank
+    /// page of ＋) is left as it is and the folder opens as a click on the row opens it (<see cref="OpenFolderTabAsync"/>).
+    /// </summary>
+    public async Task OpenInPaneAsync(PaneViewModel pane, string folder)
+    {
+        if (IsEmptyPane(pane))
+        {
+            await OpenInEmptyPaneAsync(pane, folder);
+            return;
+        }
+
+        if (!CanOpenInPane(pane, folder))
+        {
+            return;
+        }
+
+        var location = new NavLocation(TabKind.Folder, PathTools.NormalizeOrSelf(folder), string.Empty);
+        if (_shownGroup is not { } group || !group.Layout.Contains(pane))
+        {
+            await OpenFolderTabAsync(location);
+            return;
+        }
+
+        View?.CloseCascade();
+        Message.ClearPersistent();
+        var tab = Settings.AllowDuplicateTabs ? null : FolderTabShowing(location);
+        if (tab is null)
+        {
+            tab = AddFolderTab(location);
+            if (pane.IsFolderTab)
+            {
+                tab.ActivePane.SetViewState(pane.CardShape, pane.SortMode, pane.GroupMode, pane.CardSize, pane.Details); // the replaced pane's look
+            }
+            else
+            {
+                InheritViewState(tab.ActivePane);
+            }
+        }
+        else if (ReferenceEquals(tab.ActivePane, pane))
+        {
+            return;
+        }
+
+        await PutInPaneAsync(tab, pane);
+    }
+
+    /// <summary>
+    /// A ブックマーク row may be dropped on <paramref name="pane"/> to show <paramref name="url"/> there: a pane on screen
+    /// that does not show that page already, and a URL a browser tab can show.
+    /// </summary>
+    public bool CanOpenPageInPane(PaneViewModel pane, string url) =>
+        IsVisible(pane) && WebAddress.IsShowable(url)
+        && (IsEmptyPane(pane) || !(pane.IsBrowserTab && string.Equals(pane.Url, url, StringComparison.Ordinal)));
+
+    /// <summary>
+    /// A ブックマーク row dropped on <paramref name="pane"/>: the same rules as a 登録フォルダ row (<see cref="OpenInPaneAsync"/>)
+    /// with a browser tab of the page. An empty pane (or the blank page of ＋) and a pane of the group on screen get the
+    /// browser tab (an open one of that URL when タブバーの重複を許可する is off, else a new one; <see cref="PutInPaneAsync"/>:
+    /// the tab the pane showed leaves the group and stays on the strip); a tab shown alone is left as it is and the page
+    /// opens as a click on the row opens it (<see cref="OpenBrowserTabAsync"/>).
+    /// </summary>
+    public async Task OpenPageInPaneAsync(PaneViewModel pane, string url)
+    {
+        if (!CanOpenPageInPane(pane, url))
+        {
+            return;
+        }
+
+        bool empty = IsEmptyPane(pane);
+        if (!empty && (_shownGroup is not { } group || !group.Layout.Contains(pane)))
+        {
+            await OpenBrowserTabAsync(url);
+            return;
+        }
+
+        if (empty)
+        {
+            ActivatePane(pane); // the blank page takes the tab only while it is the active pane (PutInPaneAsync)
+            if (!ReferenceEquals(ActivePane, pane))
+            {
+                return;
+            }
+        }
+
+        View?.CloseCascade();
+        Message.ClearPersistent();
+        var tab = Settings.AllowDuplicateTabs
+            ? null
+            : Tabs.FirstOrDefault(t => t.IsBrowserTab && string.Equals(t.ActivePane.Url, url, StringComparison.Ordinal));
+        if (tab is null)
+        {
+            tab = AddBrowserTab(url);
+        }
+        else if (ReferenceEquals(tab.ActivePane, pane))
+        {
+            return;
+        }
+
+        await PutInPaneAsync(tab, pane);
         SaveLocations();
     }
 

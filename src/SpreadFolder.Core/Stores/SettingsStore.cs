@@ -185,7 +185,7 @@ public sealed class PaneNodeSetting
 }
 
 /// <summary>
-/// One pane group of <c>pane_groups</c>: a window layout of 2 to <see cref="PaneRules.MaxPanes"/> panes, each
+/// One pane group of <c>pane_groups</c>: a window layout of 2 to <see cref="PaneRules.PaneLimitMax"/> panes, each
 /// showing an open tab (<c>pane</c>, a tab is in at most one group) or empty, at least one of them a tab.
 /// </summary>
 public sealed class PaneGroupSetting
@@ -348,7 +348,7 @@ public sealed class AppSettings
     public PaneNodeSetting? SplitLayout { get; set; }
 
     /// <summary>
-    /// The pane groups, each a window layout of 2 to <see cref="PaneRules.MaxPanes"/> panes (see
+    /// The pane groups, each a window layout of 2 to <see cref="PaneRules.PaneLimitMax"/> panes (see
     /// <see cref="PaneGroupSetting"/>); a tab is in at most one of them. Null only until <see cref="Normalize"/>
     /// (a file without the key migrates <see cref="SplitLayout"/>), then a list, empty when nothing is split.
     /// An exe that does not know it drops the key and shows <see cref="SelectedTab"/> alone.
@@ -655,6 +655,13 @@ public sealed class AppSettings
     public bool PaneCloseClosesTab { get; set; }
 
     /// <summary>
+    /// 並べられるペインの数: the most panes a split may make (<see cref="PaneRules.PaneLimitMin"/>–<see cref="PaneRules.PaneLimitMax"/>,
+    /// default <see cref="PaneRules.PaneLimitDefault"/>). Lowering it keeps the groups that have more panes: they only
+    /// refuse a further split.
+    /// </summary>
+    public int MaxPanes { get; set; } = PaneRules.PaneLimitDefault;
+
+    /// <summary>
     /// 名前列に対してカスケードを表示する: in the details view, resting anywhere on a folder's name column
     /// (not only on its name) opens its list, beside the column. Off by default.
     /// </summary>
@@ -823,8 +830,8 @@ public sealed class AppSettings
     /// <summary>
     /// Brings <see cref="OpenTabs"/> into shape and keeps <see cref="SelectedTab"/> on the entry it
     /// pointed at while entries are dropped (when that very entry goes: on the one after it). Returns,
-    /// for each entry it was given, its index now for <see cref="NormalizePaneGroups"/> (-1: dropped, or a browser
-    /// tab, which no pane group shows); null on a first run (there were none).
+    /// for each entry it was given, its index now for <see cref="NormalizePaneGroups"/> (-1: dropped); null on a
+    /// first run (there were none).
     /// </summary>
     private int[]? NormalizeOpenTabs()
     {
@@ -843,8 +850,8 @@ public sealed class AppSettings
         bool frequent = false;
         int folders = 0;
 
-        // The folder tabs in a pane group are kept whatever their place: the cap of OpenTabsMax drops
-        // folder tabs from the right, which would otherwise take the groups' panes with them.
+        // The folder and browser tabs in a pane group are kept whatever their place: the cap of OpenTabsMax
+        // drops those tabs from the right, which would otherwise take the groups' panes with them.
         var shown = new HashSet<int>();
         foreach (var group in PaneGroups ?? [])
         {
@@ -860,8 +867,8 @@ public sealed class AppSettings
             }
         }
 
-        int reserved = shown.Count(i => OpenTabs[i] is { } t && !string.IsNullOrWhiteSpace(t.Root)
-            && t.Kind?.Trim().ToLowerInvariant() is not (TabRecent or TabFrequent));
+        int reserved = shown.Count(i => OpenTabs[i] is { } t && t.Kind?.Trim().ToLowerInvariant() is var k
+            && (k == TabBrowser ? Paths.WebAddress.IsShowable(t.Url) : !string.IsNullOrWhiteSpace(t.Root) && k is not (TabRecent or TabFrequent)));
         for (int i = 0; i < OpenTabs.Count; i++)
         {
             if (i == SelectedTab)
@@ -889,7 +896,7 @@ public sealed class AppSettings
             {
                 TabRecent => !recent,
                 TabFrequent => !frequent,
-                TabBrowser => Paths.WebAddress.IsShowable(tab.Url) && folders < OpenTabsMax - reserved,
+                TabBrowser => Paths.WebAddress.IsShowable(tab.Url) && (shown.Contains(i) || folders < OpenTabsMax - reserved),
                 _ => !blankRoot && (shown.Contains(i) || folders < OpenTabsMax - reserved),
             };
             if (!keep)
@@ -899,13 +906,13 @@ public sealed class AppSettings
 
             recent |= kind == TabRecent;
             frequent |= kind == TabFrequent;
-            folders += browser || (kind == TabFolder && !shown.Contains(i)) ? 1 : 0;
+            folders += (browser || kind == TabFolder) && !shown.Contains(i) ? 1 : 0;
             tab.Kind = kind;
             tab.Root = blankRoot ? string.Empty : tab.Root;
             tab.Path = blankRoot ? string.Empty : tab.Path ?? string.Empty;
             tab.FileId = blankRoot || string.IsNullOrWhiteSpace(tab.FileId) ? null : tab.FileId;
             tab.Url = browser ? tab.Url!.Trim() : null;
-            newIndex[i] = browser ? -1 : kept.Count; // no pane group shows a browser tab: its leaf becomes an empty pane
+            newIndex[i] = kept.Count;
             kept.Add(tab);
         }
 
@@ -1038,6 +1045,7 @@ public sealed class AppSettings
         TextScale = ClampTextScale(TextScale);
         CascadeNameLines = ClampCascadeNameLines(CascadeNameLines);
         ShortTabChars = ClampShortTabChars(ShortTabChars);
+        MaxPanes = PaneRules.ClampPaneLimit(MaxPanes);
         PreviewSize = PreviewSizes.ToSetting(PreviewSizes.FromSetting(PreviewSize));
         PreviewFreeWidth = PreviewFreeWidth > 0 ? PreviewSizes.FreeWidth(PreviewFreeWidth) : 0;
         PreviewFreeHeight = PreviewFreeHeight > 0 ? PreviewSizes.FreeHeight(PreviewFreeHeight) : 0;

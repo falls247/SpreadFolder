@@ -9,15 +9,18 @@ using SpreadFolder.ViewModels;
 
 namespace SpreadFolder.Views;
 
-// ---- drags onto the panes: a tab from the strip (onto a pane, or onto a layout of the snap bar) and a
-// folder onto an empty pane ------------------------------------------------------------------------------
+// ---- drags onto the panes: a tab from the strip (onto a pane, or onto a layout of the snap bar), a
+// folder onto an empty pane, and a 登録フォルダ row onto any pane -------------------------------------------
 
 public partial class MainWindow
 {
     /// <summary>The pane view marked as where the drag would go (null: none).</summary>
     private PaneView? _tabDropView;
 
-    /// <summary>The zones of the snap bar's layouts (<see cref="PanePresets"/>), built when it is first shown.</summary>
+    /// <summary>
+    /// The zones of the snap bar's layouts (<see cref="PanePresets.Available"/> for the pane limit), built when it is
+    /// first shown and again after the limit changed (<see cref="ResetSnapBar"/>).
+    /// </summary>
     private readonly List<(int Preset, int Zone, Border View)> _snapZones = [];
 
     /// <summary>The zone of the snap bar under the dragged tab (null: none).</summary>
@@ -44,6 +47,7 @@ public partial class MainWindow
         // Over 登録フォルダ: released there, the tab's folder is registered (the line shows where it goes).
         if (screen is { } overSidebar && RegistersTab(tab) && Sidebar.IsOverRegisteredArea(overSidebar))
         {
+            HidePagesForDrag(false);
             MarkDropView(null);
             ShowSnapBar(false);
             Sidebar.ShowRegisterDropTargetAt(overSidebar, out _);
@@ -55,6 +59,7 @@ public partial class MainWindow
         // A browser tab over ブックマーク: released there, its page is bookmarked (a line between the rows shows where).
         if (screen is { } overMarks && BookmarksTab(tab) && Sidebar.IsOverBookmarksArea(overMarks))
         {
+            HidePagesForDrag(false);
             MarkDropView(null);
             ShowSnapBar(false);
             Sidebar.ShowBookmarksDropTargetAt(overMarks, out _);
@@ -63,14 +68,9 @@ public partial class MainWindow
 
         Sidebar.HideBookmarksDropTargets();
 
-        if (tab.IsBrowserTab || _vm.IsBrowserShown)
-        {
-            // A browser tab joins no group (MainViewModel.CanBeInGroup); over a page the snap bar would be hidden
-            // under the WebView2 (a window of its own). The drag stays a move on the strip.
-            MarkDropView(null);
-            ShowSnapBar(false);
-            return false;
-        }
+        // Over the panes the pages on screen are hidden: WPF cannot draw the snap bar, the marks or the dragged
+        // picture over a WebView2 (a window of its own). A browser tab is dragged as any other.
+        HidePagesForDrag(screen is { } here && (SnapWanted(here) || IsInPaneArea(here)));
 
         if (screen is { } at && SnapWanted(at))
         {
@@ -169,6 +169,18 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>A point of the screen is over the items area (the panes, or a page alone).</summary>
+    private bool IsInPaneArea(Point screen)
+    {
+        if (!PaneArea.IsVisible || PresentationSource.FromVisual(PaneArea) is null)
+        {
+            return false;
+        }
+
+        Point p = PaneArea.PointFromScreen(screen);
+        return p.X >= 0 && p.Y >= 0 && p.X <= PaneArea.ActualWidth && p.Y <= PaneArea.ActualHeight;
+    }
+
     /// <summary>The pane view under a point of the screen (not a splitter), or null.</summary>
     private PaneView? PaneViewAtScreen(Point screen)
     {
@@ -225,17 +237,22 @@ public partial class MainWindow
         SnapBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>One small picture per layout of <see cref="PanePresets"/>, its zones as boxes.</summary>
+    /// <summary>
+    /// One small picture per layout of <see cref="PanePresets"/> that the pane limit allows (設定 max_panes: no
+    /// more zones than it), its zones as boxes. The zones keep the preset's own number.
+    /// </summary>
     private void BuildSnapBar()
     {
-        for (int preset = 0; preset < PanePresets.Count; preset++)
+        bool first = true;
+        foreach (int preset in PanePresets.Available(_vm.PaneLimit))
         {
             var picture = new Canvas
             {
                 Width = SnapPictureWidth,
                 Height = SnapPictureHeight,
-                Margin = new Thickness(preset == 0 ? 0 : 10, 0, 0, 0),
+                Margin = new Thickness(first ? 0 : 10, 0, 0, 0),
             };
+            first = false;
             var zones = PanePresets.ZonesOf(preset);
             for (int zone = 0; zone < zones.Count; zone++)
             {
@@ -257,6 +274,14 @@ public partial class MainWindow
 
             SnapLayouts.Children.Add(picture);
         }
+    }
+
+    /// <summary>The pane limit changed (MainViewModel.PaneLimitChanged): the snap bar is drawn again when next shown.</summary>
+    private void ResetSnapBar()
+    {
+        SetSnapTarget(null);
+        _snapZones.Clear();
+        SnapLayouts.Children.Clear();
     }
 
     /// <summary>The zone under a point of the screen (the gaps between zones count as theirs), or null.</summary>
@@ -296,7 +321,7 @@ public partial class MainWindow
         _snapTarget = target;
     }
 
-    // ---- a folder dropped on an empty pane ----
+    // ---- a folder dropped on an empty pane, a 登録フォルダ row dropped on any pane ----
 
     /// <summary>How long the check for a folder among a drag's items may take, all the items together.</summary>
     private const int EmptyPaneProbeMs = 2000;
@@ -315,29 +340,83 @@ public partial class MainWindow
     private readonly record struct FolderProbe(string? Folder, bool Unsure);
 
     /// <summary>
+    /// Where a drag would open a folder in a pane (<see cref="EmptyPaneDropOf"/>): the pane (its view; null for a page
+    /// alone, which has none), the check that finds the folder, the effect to answer, and whether the pane's tab is
+    /// replaced (a 登録フォルダ row over a pane that shows a tab) rather than an empty pane filled. <c>Page</c>: a ブックマーク
+    /// row's drag, which opens its page instead (the probe is then not used).
+    /// </summary>
+    private readonly record struct PaneFolderDrop(PaneView? View, PaneViewModel Pane, Task<FolderProbe> Probe, DragDropEffects Effect,
+        (string Name, string Url)? Page = null);
+
+    /// <summary>
     /// A drag over an empty pane that carries a folder (a folder card or row of another pane, a 登録フォルダ,
     /// a folder from Explorer): the pane, the check that finds the folder (the first of the items; it may
     /// still run), and the effect to answer (Link, else Copy: never Move, which would let another app
-    /// delete what it dragged). Null otherwise, and once the check is sure there is no folder.
+    /// delete what it dragged). A 登録フォルダ row's drag (<see cref="OutgoingDrag.RegisteredFolder"/>) is taken
+    /// over any pane on screen too (a page alone included: its page is hidden for the drag), unless the pane shows
+    /// that folder already. Null otherwise, and once the check is sure there is no folder.
     /// </summary>
-    private (PaneView View, Task<FolderProbe> Probe, DragDropEffects Effect)? EmptyPaneDropOf(DragEventArgs e)
+    private PaneFolderDrop? EmptyPaneDropOf(DragEventArgs e)
     {
-        if (PaneViewOf(e.OriginalSource as DependencyObject) is not { Pane: { } pane } view || !_vm.IsEmptyPane(pane))
-        {
-            return null;
-        }
-
         var effect = (e.AllowedEffects & DragDropEffects.Link) != 0 ? DragDropEffects.Link
             : (e.AllowedEffects & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy
             : DragDropEffects.None;
-        IReadOnlyList<string>? sources = FileDragOut.Current is { } own ? own.Paths : ExternalPaths(e.Data);
-        if (effect == DragDropEffects.None || FolderProbeOf(sources) is not { } probe
-            || (AnswerOf(probe) is { Folder: null, Unsure: false }))
+        if (effect == DragDropEffects.None)
         {
             return null;
         }
 
-        return (view, probe, effect);
+        var view = PaneViewOf(e.OriginalSource as DependencyObject);
+        if (FileDragOut.Current is { Bookmark: { } page })
+        {
+            var target = view?.Pane ?? (IsOverPageAlone(e) ? _vm.ActivePane : null);
+            return target is not null && _vm.CanOpenPageInPane(target, page.Url)
+                ? new PaneFolderDrop(view, target, Task.FromResult(new FolderProbe(null, Unsure: false)), effect, page)
+                : null;
+        }
+
+        if (FileDragOut.Current is { RegisteredFolder: { } registered })
+        {
+            var target = view?.Pane ?? (IsOverPageAlone(e) ? _vm.ActivePane : null);
+            return target is not null && _vm.CanOpenInPane(target, registered)
+                ? new PaneFolderDrop(view, target, Task.FromResult(new FolderProbe(registered, Unsure: false)), effect)
+                : null;
+        }
+
+        if (view is not { Pane: { } pane } || !_vm.IsEmptyPane(pane))
+        {
+            return null;
+        }
+
+        IReadOnlyList<string>? sources = FileDragOut.Current is { } own ? own.Paths : ExternalPaths(e.Data);
+        if (FolderProbeOf(sources) is not { } probe || (AnswerOf(probe) is { Folder: null, Unsure: false }))
+        {
+            return null;
+        }
+
+        return new PaneFolderDrop(view, pane, probe, effect);
+    }
+
+    /// <summary>The drag is over the items area while a browser tab's page fills it alone (no pane view under it).</summary>
+    private bool IsOverPageAlone(DragEventArgs e)
+    {
+        if (!_vm.IsBrowserShown || _vm.IsSplit || !PaneArea.IsVisible)
+        {
+            return false;
+        }
+
+        Point p = e.GetPosition(PaneArea);
+        return p.X >= 0 && p.Y >= 0 && p.X <= PaneArea.ActualWidth && p.Y <= PaneArea.ActualHeight;
+    }
+
+    /// <summary>What a drop of <paramref name="folder"/> on <paramref name="pane"/> would do, for the hint by the pointer.</summary>
+    private string OpenInPaneHint(PaneViewModel pane, string folder) => OpenInPaneHintOf(pane, PathTools.DisplayName(folder));
+
+    private string OpenInPaneHintOf(PaneViewModel pane, string name)
+    {
+        return _vm.IsEmptyPane(pane) ? $"「{name}」をこのペインで開く"
+            : _vm.IsSplit ? $"「{name}」でこのペインを置き換える"
+            : $"「{name}」を新しいタブで開く";
     }
 
     /// <summary>The answer once the check is done; null while it runs (a faulted check counts as no folder).</summary>
@@ -375,8 +454,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// DragOver on an empty pane with a folder (or while the check for one still runs): marks the pane.
-    /// False when the drag is something else.
+    /// DragOver on an empty pane with a folder (or while the check for one still runs), or of a 登録フォルダ row on
+    /// any pane (<see cref="EmptyPaneDropOf"/>): marks the pane. False when the drag is something else.
     /// </summary>
     private bool DragOverEmptyPane(DragEventArgs e)
     {
@@ -388,6 +467,14 @@ public partial class MainWindow
 
         SetDropMark(null);
         e.Handled = true;
+        if (open.Page is { } page)
+        {
+            MarkDropView(open.View);
+            e.Effects = open.Effect;
+            ShowDropHint(OpenInPaneHintOf(open.Pane, page.Name));
+            return true;
+        }
+
         if (AnswerOf(open.Probe) is { Folder: null })
         {
             MarkDropView(null); // the time ran out: no drop here (OLE then sends no Drop)
@@ -399,7 +486,7 @@ public partial class MainWindow
         MarkDropView(open.View);
         e.Effects = open.Effect;
         ShowDropHint(AnswerOf(open.Probe) is { Folder: { } folder }
-            ? $"「{PathTools.DisplayName(folder)}」をこのペインで開く"
+            ? OpenInPaneHint(open.Pane, folder)
             : "フォルダを確かめています…");
         return true;
     }
@@ -407,25 +494,32 @@ public partial class MainWindow
     /// <summary>
     /// Drop on an empty pane with a folder: it opens there once the drag is over (and the check is
     /// done: a drop while it runs is taken too, and opens nothing if no folder is found; a check whose
-    /// time ran out takes the drop and opens nothing). False when the drop is something else.
+    /// time ran out takes the drop and opens nothing). A 登録フォルダ row on any other pane: its folder
+    /// replaces the pane's tab (MainViewModel.OpenInPaneAsync). False when the drop is something else.
     /// </summary>
     private bool DropOnEmptyPane(DragEventArgs e)
     {
         var open = EmptyPaneDropOf(e);
         MarkDropView(null);
         _emptyPaneFolder = null;
-        if (open is not { View.Pane: { } pane } found)
+        if (open is not { Pane: var pane } found)
         {
             return false;
         }
 
         HideDropHint();
         _externalDrop = null;
-        e.Effects = AnswerOf(found.Probe) is { Folder: null } ? DragDropEffects.None : found.Effect;
+        e.Effects = found.Page is null && AnswerOf(found.Probe) is { Folder: null } ? DragDropEffects.None : found.Effect;
         e.Handled = true;
         if (FileDragOut.Current is { } own)
         {
             own.OpenedInPane = true; // nothing to move or watch afterwards
+        }
+
+        if (found.Page is { Url: var url })
+        {
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _ = _vm.OpenPageInPaneAsync(pane, url));
+            return true;
         }
 
         var probe = found.Probe;
@@ -438,7 +532,7 @@ public partial class MainWindow
         var answer = await probe;
         if (answer.Folder is { } folder)
         {
-            await _vm.OpenInEmptyPaneAsync(pane, folder);
+            await _vm.OpenInPaneAsync(pane, folder);
             return;
         }
 

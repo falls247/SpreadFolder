@@ -50,6 +50,22 @@
                             <Setter Property="Background" Value="{DynamicResource Brush.Pane3}" />
                             <Setter Property="Visibility" Value="Visible" />
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding Slot, ElementName=Root}" Value="4">
+                            <Setter Property="Background" Value="{DynamicResource Brush.Pane4}" />
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Slot, ElementName=Root}" Value="5">
+                            <Setter Property="Background" Value="{DynamicResource Brush.Pane5}" />
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Slot, ElementName=Root}" Value="6">
+                            <Setter Property="Background" Value="{DynamicResource Brush.Pane6}" />
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Slot, ElementName=Root}" Value="7">
+                            <Setter Property="Background" Value="{DynamicResource Brush.Pane7}" />
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding IsActive, ElementName=Root}" Value="True">
                             <Setter Property="Opacity" Value="1" />
                         </DataTrigger>
@@ -97,6 +113,11 @@
                                 <Setter Property="Items" Value="{x:Null}" />
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
+                            <!-- a browser tab's pane (in a pane group) has its page over it, no items -->
+                            <DataTrigger Binding="{Binding IsBrowserTab}" Value="True">
+                                <Setter Property="Items" Value="{x:Null}" />
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </views:CardGrid.Style>
@@ -121,6 +142,10 @@
                             </DataTrigger>
                             <!-- No tab (the placeholder's pane): the column titles must not stay above the empty state (last trigger wins) -->
                             <DataTrigger Binding="{Binding IsPlaceholder}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsBrowserTab}" Value="True">
+                                <Setter Property="Items" Value="{x:Null}" />
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                         </Style.Triggers>
@@ -168,6 +193,20 @@
                 </WrapPanel>
             </StackPanel>
         </Grid>
+
+        <!--
+          A browser tab's pane in a pane group: its page (a BrowserView, a child of MainWindow.PaneArea that never
+          moves) is laid over this box (MainWindow.Browser.cs, PlaceBrowsers), inside the active pane's frame. What it
+          shows is seen only while the page is hidden: a drag over the panes (the WebView2 is a window of its own,
+          drawn over anything of WPF).
+        -->
+        <Border x:Name="BrowserSlot" Grid.Row="2" Margin="2" Background="{DynamicResource Brush.Surface}"
+                Visibility="{Binding IsBrowserTab, Converter={StaticResource BoolToVis}}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="460">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}" />
+                <TextBlock Text="{Binding Url}" Margin="0,4,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Muted}" />
+            </StackPanel>
+        </Border>
 
         <!-- A tab dragged from the strip would go in this pane (MainWindow: TabDraggedOverPanes) -->
         <Border Grid.RowSpan="3" Margin="6" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource Brush.Accent}"

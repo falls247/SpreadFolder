@@ -130,6 +130,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         // The stores are loaded before the window is created: the sidebar opens as it was saved
         // (shown at its width, or hidden).
         ApplySidebarLayout();
+        vm.PaneLimitChanged += ResetSnapBar;
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.IsSidebarCollapsed))
@@ -184,6 +185,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         Sidebar.PcHeaderContextMenu += OnPcHeaderContextMenu;
         Sidebar.ItemExplorerRequested += OnSidebarExplorer;
         Sidebar.ItemDragRequested += OnSidebarDrag;
+        Sidebar.BookmarkDragRequested += OnBookmarkDrag;
         Sidebar.Scrolled += () => _cascade.CloseAll();
         vm.DriveList.RowRemoved += row => _cascade.AnchorRemoved(row);
         vm.DriveList.Drives.CollectionChanged += (_, _) =>
@@ -2770,24 +2772,59 @@ public partial class MainWindow : Window, IMainView, ICardHost
 
         data.SetData(FileDrag.SidebarReorderFormat, FileDrag.SidebarReorderFormat);
 
-        // Only reorders inside the app (never dropped into a folder), and never offers Move.
-        var drag = new OutgoingDrag(data, item.IsDisabled ? [] : [item.Path], moveAllowed: false, intoFolders: false);
+        // Only reorders inside the app (never dropped into a folder), and never offers Move. Dropped on a pane, the
+        // folder opens there (MainWindow.PaneDrag.cs). The pages on screen are hidden meanwhile: a page would take
+        // the dropped folder and navigate to it, and the panes' marks could not be drawn over it.
+        var drag = new OutgoingDrag(data, item.IsDisabled ? [] : [item.Path], moveAllowed: false, intoFolders: false)
+        {
+            RegisteredFolder = item.IsDisabled ? null : item.Path,
+        };
         int? index;
         _cascade.BeginDrag();
+        HidePagesForDrag(true);
         try
         {
             index = Sidebar.RunReorderDrag(item, source => FileDragOut.Run(source, drag, "sidebar row"));
         }
         finally
         {
+            HidePagesForDrag(false);
             _cascade.EndDrag();
             SetDropMark(null);
+            MarkDropView(null);
             HideDropHint();
         }
 
         if (index is { } i)
         {
             _vm.MoveRegistered(item, i);
+        }
+    }
+
+    /// <summary>
+    /// A ブックマーク row is dragged: released on a pane on screen, its page opens there in a browser tab (MainWindow.PaneDrag.cs,
+    /// MainViewModel.OpenPageInPaneAsync); another app gets the URL as text. Nothing in the app takes it as files or registers it.
+    /// The pages on screen are hidden meanwhile, as for a 登録フォルダ row (a page would take the dropped text).
+    /// </summary>
+    private void OnBookmarkDrag(BookmarkItemViewModel item)
+    {
+        var data = new DataObject();
+        data.SetData(FileDrag.SourceFormat, FileDrag.SourceFormat);
+        data.SetData(DataFormats.UnicodeText, item.Url);
+        var drag = new OutgoingDrag(data, [], moveAllowed: false, intoFolders: false) { Bookmark = (item.Name, item.Url) };
+        _cascade.BeginDrag();
+        HidePagesForDrag(true);
+        try
+        {
+            FileDragOut.Run(Sidebar, drag, "bookmark row");
+        }
+        finally
+        {
+            HidePagesForDrag(false);
+            _cascade.EndDrag();
+            SetDropMark(null);
+            MarkDropView(null);
+            HideDropHint();
         }
     }
 
@@ -3653,9 +3690,16 @@ public partial class MainWindow : Window, IMainView, ICardHost
         var layout = _vm.ShownLayout;
         if (ShowBrowserScreen(layout))
         {
-            return; // a browser tab: its page (MainWindow.Browser.cs), not pane views
+            return; // a browser tab alone: its page (MainWindow.Browser.cs), not pane views
         }
 
+        BuildPaneScreen(layout);
+        PlaceBrowsers(); // a browser tab of the group: its page over its pane view (MainWindow.Browser.cs)
+    }
+
+    /// <summary>The screen of pane views of <paramref name="layout"/> (the cases of <see cref="BuildPanes"/>).</summary>
+    private void BuildPaneScreen(PaneLayout<PaneViewModel> layout)
+    {
         if (_screen is { } on && SameShape(on.Layout.Root, layout.Root))
         {
             on.Layout = layout;
@@ -4150,6 +4194,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
             view.IsActive = ReferenceEquals(pane, _vm.ActivePane);
             view.Slot = split ? _vm.SlotOf(pane) : -1;
         }
+
+        KeepFocusWithActivePage();
     }
 
     /// <summary>The pane view <paramref name="node"/> is in, or null (outside the panes: the toolbar, the sidebar, a popup).</summary>

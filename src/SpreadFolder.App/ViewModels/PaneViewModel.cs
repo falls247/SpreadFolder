@@ -588,6 +588,14 @@ public sealed partial class PaneViewModel : ObservableObject
 
     public async Task<LoadOutcome> LoadAsync()
     {
+        if (IsBrowserTab)
+        {
+            // A page has no listing (its WebView2 loads it): a browser tab in a pane group is in VisiblePanes,
+            // which every reload of the panes on screen goes through.
+            IsStale = false;
+            return LoadOutcome.Ok;
+        }
+
         _loadCts?.Cancel();
         var cts = new CancellationTokenSource();
         _loadCts = cts;
