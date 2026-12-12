@@ -1796,7 +1796,40 @@ public sealed class CascadeController
         if (popup.Child is { } child && PresentationSource.FromVisual(child) is HwndSource source)
         {
             ShellInterop.ClearOwner(source.Handle);
+            if (child switch { FlyoutView f => f.CardElement, PreviewView p => p.CardElement, _ => null } is { } card)
+            {
+                source.AddHook((IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) => PassThroughShadow(card, msg, lParam, ref handled));
+            }
         }
+    }
+
+    /// <summary>
+    /// WM_NCHITTEST of a cascade popup: the margin around the card (its shadow) lets the press
+    /// through to the window under it. A list under a crumb overlaps the crumb's lower half by that
+    /// margin (the popup's top is <see cref="FlyoutGap"/> − <see cref="FlyoutView.ShadowMargin"/>
+    /// under it), and its faint shadow took the click that should have opened the crumb's folder.
+    /// HTTRANSPARENT reaches the main window: it is on the same thread.
+    /// </summary>
+    private static IntPtr PassThroughShadow(FrameworkElement card, int msg, IntPtr lParam, ref bool handled)
+    {
+        const int WM_NCHITTEST = 0x0084;
+        const int HTTRANSPARENT = -1;
+        if (msg != WM_NCHITTEST || PresentationSource.FromVisual(card) is null)
+        {
+            return IntPtr.Zero;
+        }
+
+        long value = lParam.ToInt64();
+        var at = new Point((short)(value & 0xFFFF), (short)((value >> 16) & 0xFFFF));
+        var topLeft = card.PointToScreen(new Point(0, 0));
+        var bottomRight = card.PointToScreen(new Point(card.ActualWidth, card.ActualHeight));
+        if (new Rect(topLeft, bottomRight).Contains(at))
+        {
+            return IntPtr.Zero;
+        }
+
+        handled = true;
+        return new IntPtr(HTTRANSPARENT);
     }
 
     /// <summary>

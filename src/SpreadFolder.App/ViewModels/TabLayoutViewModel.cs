@@ -80,6 +80,13 @@ public sealed partial class TabLayoutViewModel : ObservableObject, ICascadeAncho
     [ObservableProperty]
     private bool _isGroupBarHot;
 
+    /// <summary>
+    /// A tab dragged on the strip would swap with this one, a tab of a pane group, when released now
+    /// (set by <c>FolderTabStrip</c>; <see cref="MainViewModel.SwapIntoGroupAsync"/>).
+    /// </summary>
+    [ObservableProperty]
+    private bool _isSwapTarget;
+
     /// <summary>The tab is in a pane group (on screen or not): it has a pane colour.</summary>
     public bool IsGrouped => PaneSlot >= 0;
 

@@ -724,6 +724,35 @@ public sealed partial class MainViewModel
         PutTarget is { } target ? PutInPaneAsync(tab, target) : Task.CompletedTask;
 
     /// <summary>
+    /// A tab dragged on the strip onto <paramref name="member"/>, a tab of a pane group that
+    /// <paramref name="tab"/> is not in, would swap with it (<see cref="SwapIntoGroupAsync"/>). Not a browser tab
+    /// (<see cref="CanBeInGroup"/>): it stays a move on the strip.
+    /// </summary>
+    public bool CanSwapIntoGroup(TabLayoutViewModel tab, TabLayoutViewModel member) =>
+        !ReferenceEquals(tab, member) && Tabs.Contains(tab) && Tabs.Contains(member) && CanBeInGroup(tab.ActivePane)
+        && GroupOf(member.ActivePane) is { } group && !ReferenceEquals(GroupOf(tab.ActivePane), group);
+
+    /// <summary>
+    /// A tab dragged on the strip was released on <paramref name="member"/>, a tab of another pane group:
+    /// the two swap. On the strip each takes the other's place; in the group the dragged tab takes the
+    /// member's pane (<see cref="PutInPaneAsync"/>: the member leaves the group, the group is shown with
+    /// the dragged tab active). A dragged tab of another group leaves that one first, as on a drop on a pane.
+    /// </summary>
+    public Task SwapIntoGroupAsync(TabLayoutViewModel tab, TabLayoutViewModel member)
+    {
+        if (!CanSwapIntoGroup(tab, member))
+        {
+            return Task.CompletedTask;
+        }
+
+        int from = Tabs.IndexOf(tab);
+        int to = Tabs.IndexOf(member);
+        Tabs.Move(from, to); // the member shifts by one towards from
+        Tabs.Move(Tabs.IndexOf(member), from); // the dragged tab stays at to
+        return PutInPaneAsync(tab, member.ActivePane);
+    }
+
+    /// <summary>
     /// <paramref name="tab"/> takes the place of <paramref name="target"/> (a pane of a group: a tab
     /// dropped on a pane, 「選択中のペインに入れる」), and that group is shown with it active. The tab that
     /// was there leaves the group (it stays on the strip); an empty pane is filled. A tab of the same

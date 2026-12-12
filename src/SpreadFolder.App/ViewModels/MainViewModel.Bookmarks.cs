@@ -89,6 +89,31 @@ public sealed partial class MainViewModel
         AskAndAddBookmark(pane.Title, pane.Url);
     }
 
+    /// <summary>
+    /// A browser tab dragged from the strip was released on ブックマーク: its page is added at the end with its title as
+    /// the name, without the dialog (the row menu's 編集 renames it). A page bookmarked already is said so, as in
+    /// <see cref="BookmarkPage"/>.
+    /// </summary>
+    public void BookmarkDroppedTab(PaneViewModel pane)
+    {
+        if (!pane.IsBrowserTab || string.IsNullOrEmpty(pane.Url))
+        {
+            return;
+        }
+
+        BookmarksSection.IsExpanded = true;
+        if (BookmarksStore.Items.FirstOrDefault(b => string.Equals(b.Url, pane.Url, StringComparison.Ordinal)) is { } known)
+        {
+            Message.Info($"「{known.Name}」はブックマークにあります。");
+            return;
+        }
+
+        string name = string.IsNullOrWhiteSpace(pane.Title) ? pane.Url : pane.Title;
+        BookmarksStore.Add(name, pane.Url);
+        RefreshBookmarks();
+        Message.Success($"「{name}」をブックマークに追加しました。");
+    }
+
     private void AskAndAddBookmark(string name, string url)
     {
         if (View?.AskBookmark("ブックマークに追加", name, url) is not { } answer)

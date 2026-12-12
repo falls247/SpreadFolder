@@ -61,6 +61,9 @@
                           ToolTip="{Binding StripToolTip}" ToolTipService.InitialShowDelay="700"
                           MouseEnter="OnTabEnter" MouseMove="OnTabMove" MouseLeave="OnTabLeave">
                         <Border x:Name="Chip" Margin="0,5,0,5" CornerRadius="7" Background="Transparent" />
+                        <!-- a tab dragged onto this tab of a pane group swaps with it on release (FolderTabStrip.SetSwapTarget) -->
+                        <Border x:Name="SwapMark" Margin="0,5,0,5" CornerRadius="7" BorderThickness="2" BorderBrush="{DynamicResource Brush.Accent}"
+                                Visibility="Collapsed" IsHitTestVisible="False" />
                         <DockPanel x:Name="TabContent" Margin="10,0,4,0">
                             <!-- ToolTip from the triggers below: Ctrl + W closes only the shown tab, so only its × names it -->
                             <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Btn.TabClose}" AutomationProperties.Name="タブを閉じる"
@@ -233,6 +236,9 @@
                         <DataTrigger Binding="{Binding IsGroupBarHot}" Value="True">
                             <Setter TargetName="GroupBar" Property="Height" Value="4" />
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding IsSwapTarget}" Value="True">
+                            <Setter TargetName="SwapMark" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding IsOnScreen}" Value="True">
                             <Setter TargetName="GroupBar" Property="Background" Value="{DynamicResource Brush.Accent}" />
                         </DataTrigger>
@@ -265,6 +271,8 @@
                             <MultiDataTrigger.Conditions>
                                 <Condition Binding="{Binding IsTitleShort}" Value="True" />
                                 <Condition Binding="{Binding IsSelected}" Value="False" />
+                                <!-- under the pointer the × shows, so a short tab closes without being shown first -->
+                                <Condition Binding="{Binding IsMouseOver, ElementName=Tab}" Value="False" />
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
                         </MultiDataTrigger>

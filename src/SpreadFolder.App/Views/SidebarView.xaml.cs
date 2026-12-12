@@ -704,6 +704,16 @@ public partial class SidebarView : UserControl
     /// </summary>
     public bool IsOverRegisteredArea(Point screen) => Contains(RegisteredHeader, screen) || Contains(RegisteredBody, screen);
 
+    /// <summary>
+    /// The ブックマーク section (its header or body, shown) is under <paramref name="screen"/> (physical pixels): a browser
+    /// tab dragged from the strip is bookmarked when released there.
+    /// </summary>
+    public bool IsOverBookmarksArea(Point screen) => Contains(BookmarksHeader, screen) || Contains(BookmarksBody, screen);
+
+    /// <summary>Marks the ブックマーク section as where the dragged browser tab would go (false: unmarks it).</summary>
+    public void ShowBookmarksDropMark(bool show) =>
+        BookmarksDropMark.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
     private static bool Contains(FrameworkElement element, Point screen)
     {
         if (!element.IsVisible || PresentationSource.FromVisual(element) is null)
