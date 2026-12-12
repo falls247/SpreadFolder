@@ -81,10 +81,10 @@ public sealed class BookmarksStore : StoreBase
     }
 
     /// <summary>
-    /// Adds a bookmark at the end and returns its id. ArgumentException when the name is blank or the URL is
-    /// not one a browser tab shows.
+    /// Adds a bookmark at <paramref name="insertIndex"/> (clamped to the list; null: at the end) and returns its id.
+    /// ArgumentException when the name is blank or the URL is not one a browser tab shows.
     /// </summary>
-    public string Add(string name, string url)
+    public string Add(string name, string url, int? insertIndex = null)
     {
         string trimmedName = TrimName(name) ?? throw new ArgumentException("A bookmark needs a name.", nameof(name));
         string trimmedUrl = TrimUrl(url) ?? throw new ArgumentException("Not a web address.", nameof(url));
@@ -92,7 +92,8 @@ public sealed class BookmarksStore : StoreBase
         lock (Gate)
         {
             id = NewId();
-            _items.Add(new Bookmark(id, trimmedName, trimmedUrl, JsonFile.FormatTime(Clock.UtcNow)));
+            var bookmark = new Bookmark(id, trimmedName, trimmedUrl, JsonFile.FormatTime(Clock.UtcNow));
+            _items.Insert(insertIndex is int at ? Math.Clamp(at, 0, _items.Count) : _items.Count, bookmark);
         }
 
         RequestSave();

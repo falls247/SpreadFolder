@@ -90,11 +90,11 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// A browser tab dragged from the strip was released on ブックマーク: its page is added at the end with its title as
-    /// the name, without the dialog (the row menu's 編集 renames it). A page bookmarked already is said so, as in
+    /// A browser tab dragged from the strip was released on ブックマーク: its page is added at
+    /// <paramref name="insertIndex"/> (the line between the rows; null: at the end) with its title as the name, without the dialog (the row menu's 編集 renames it). A page bookmarked already is said so, as in
     /// <see cref="BookmarkPage"/>.
     /// </summary>
-    public void BookmarkDroppedTab(PaneViewModel pane)
+    public void BookmarkDroppedTab(PaneViewModel pane, int? insertIndex = null)
     {
         if (!pane.IsBrowserTab || string.IsNullOrEmpty(pane.Url))
         {
@@ -109,7 +109,7 @@ public sealed partial class MainViewModel
         }
 
         string name = string.IsNullOrWhiteSpace(pane.Title) ? pane.Url : pane.Title;
-        BookmarksStore.Add(name, pane.Url);
+        BookmarksStore.Add(name, pane.Url, insertIndex);
         RefreshBookmarks();
         Message.Success($"「{name}」をブックマークに追加しました。");
     }

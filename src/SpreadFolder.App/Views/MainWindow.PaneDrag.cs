@@ -52,15 +52,16 @@ public partial class MainWindow
 
         Sidebar.HideRegisterDropTargets();
 
-        // A browser tab over ブックマーク: released there, its page is bookmarked (the section is marked).
-        bool overBookmarks = screen is { } overMarks && BookmarksTab(tab) && Sidebar.IsOverBookmarksArea(overMarks);
-        Sidebar.ShowBookmarksDropMark(overBookmarks);
-        if (overBookmarks)
+        // A browser tab over ブックマーク: released there, its page is bookmarked (a line between the rows shows where).
+        if (screen is { } overMarks && BookmarksTab(tab) && Sidebar.IsOverBookmarksArea(overMarks))
         {
             MarkDropView(null);
             ShowSnapBar(false);
+            Sidebar.ShowBookmarksDropTargetAt(overMarks, out _);
             return true;
         }
+
+        Sidebar.HideBookmarksDropTargets();
 
         if (tab.IsBrowserTab || _vm.IsBrowserShown)
         {
@@ -106,8 +107,9 @@ public partial class MainWindow
 
         if (BookmarksTab(tab) && Sidebar.IsOverBookmarksArea(screen))
         {
+            Sidebar.ShowBookmarksDropTargetAt(screen, out int? at);
             OnTabDraggedOverPanes(tab, null);
-            _vm.BookmarkDroppedTab(tab.ActivePane);
+            _vm.BookmarkDroppedTab(tab.ActivePane, at);
             return false; // the tab stays where the strip's moves put it (CommitTabMove)
         }
 
