@@ -92,6 +92,14 @@ public sealed partial class SidebarItemViewModel : ObservableObject, ICascadeAnc
     [ObservableProperty]
     private bool _isDropTarget;
 
+    /// <summary>
+    /// A 登録フォルダ shown with the shell's folder icon in this color (a key of FolderColors, <see cref="RowIcon"/>);
+    /// null: the icon as it is. Never for a drive.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowIcon))]
+    private string? _color;
+
     /// <summary>A 登録フォルダ listed under a 登録グループ (indented). Never for a drive.</summary>
     [ObservableProperty]
     private bool _isGrouped;
@@ -199,6 +207,9 @@ public sealed partial class SidebarItemViewModel : ObservableObject, ICascadeAnc
         }
     }
 
+    /// <summary>The icon the row shows: <see cref="Icon"/>, recolored for <see cref="Color"/> (FolderIconTint).</summary>
+    public ImageSource? RowIcon => FolderIconTint.Tint(Icon, Color);
+
     /// <summary>
     /// The row of a drive, named as Explorer names it (<see cref="DriveRules.DisplayName"/>). Its
     /// state stays <see cref="SidebarItemState.Checking"/> until the caller has probed the drive.
@@ -234,5 +245,6 @@ public sealed partial class SidebarItemViewModel : ObservableObject, ICascadeAnc
     {
         _icon = await _icons.GetAsync(Path, isFolder: true);
         OnPropertyChanged(nameof(Icon));
+        OnPropertyChanged(nameof(RowIcon));
     }
 }

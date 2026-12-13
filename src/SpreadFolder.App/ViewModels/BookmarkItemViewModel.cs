@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SpreadFolder.Core.Stores;
 
@@ -9,7 +10,7 @@ namespace SpreadFolder.ViewModels;
 /// right click its menu, a drag puts it in a pane or (released among the section's rows) moves it, also into a folder.
 /// Rows are made anew from the store on every change (there are few).
 /// </summary>
-public sealed class BookmarkItemViewModel
+public sealed partial class BookmarkItemViewModel : ObservableObject
 {
     public BookmarkItemViewModel(BookmarkEntry entry)
     {
@@ -32,6 +33,10 @@ public sealed class BookmarkItemViewModel
     /// <summary>The row's padding: indented by its depth.</summary>
     public Thickness Indent => BookmarkFolderViewModel.IndentOf(Depth, 8);
 
+    /// <summary>The site's icon (FaviconService), null while not known: the row shows the globe.</summary>
+    [ObservableProperty]
+    private ImageSource? _favicon;
+
     /// <summary>The name, then the URL (the row shows the name only).</summary>
     public string ToolTipText => Name + Environment.NewLine + Url;
 }
@@ -52,6 +57,7 @@ public sealed partial class BookmarkFolderViewModel : ObservableObject
         Name = entry.Name;
         Depth = entry.Depth;
         IsExpanded = !entry.Collapsed;
+        Color = entry.Color;
         Count = count;
     }
 
@@ -62,6 +68,9 @@ public sealed partial class BookmarkFolderViewModel : ObservableObject
     public int Depth { get; }
 
     public bool IsExpanded { get; }
+
+    /// <summary>The color of the folder's icon (a key of FolderColors, null: the default).</summary>
+    public string? Color { get; }
 
     /// <summary>The pages in the folder and in its folders.</summary>
     public int Count { get; }

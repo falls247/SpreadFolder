@@ -73,6 +73,54 @@ public class RegisteredGroupingTests
     }
 
     [Fact]
+    public void FolderColor_RoundTrips_AndNullIsTheShellIcon()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("registered_folders.json");
+        var store = new RegisteredFoldersStore(file, FakeClock.Fixed());
+        store.Load();
+        var folder = store.Register(tmp.MakeDir("資料"), RealFileSystem.Instance).Folder!;
+        Assert.True(store.SetColor(folder.Id, "Orange"));
+        Assert.False(store.SetColor(folder.Id, "orange"));
+        Assert.False(store.SetColor("unknown", "red"));
+        store.Flush();
+
+        var reloaded = new RegisteredFoldersStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.Equal("orange", Assert.Single(reloaded.Folders).Color);
+        Assert.True(reloaded.SetColor(folder.Id, null)); // 標準のアイコン
+        reloaded.Flush();
+        Assert.DoesNotContain("\"color\"", File.ReadAllText(file, Encoding.UTF8)); // the file keeps imgtool's shape
+    }
+
+    [Fact]
+    public void GroupColor_RoundTrips_UnknownIsTheDefault_AndOnlyAChangeCounts()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("registered_panes.json");
+        var store = new RegisteredPanesStore(file, FakeClock.Fixed());
+        store.Load();
+        string group = store.AddGroup("仕事");
+        Assert.True(store.SetGroupColor(group, " Blue "));
+        Assert.False(store.SetGroupColor(group, "blue")); // no change
+        Assert.False(store.SetGroupColor("unknown", "red"));
+        store.Flush();
+
+        var reloaded = new RegisteredPanesStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.Equal("blue", Assert.Single(reloaded.Groups).Color);
+        Assert.True(reloaded.SetGroupColor(group, "pink")); // not a color of the palette: back to the default
+        Assert.Null(Assert.Single(reloaded.Groups).Color);
+        reloaded.Flush();
+        Assert.DoesNotContain("\"color\"", File.ReadAllText(file, Encoding.UTF8)); // the default is not written
+
+        File.WriteAllText(file, File.ReadAllText(file, Encoding.UTF8).Replace("\"name\":\"仕事\"", "\"name\":\"仕事\",\"color\":\"magenta\""));
+        var edited = new RegisteredPanesStore(file, FakeClock.Fixed());
+        edited.Load();
+        Assert.Null(Assert.Single(edited.Groups).Color);
+    }
+
+    [Fact]
     public void PlaceDropped_PutsNewAndRegisteredOnesWhereTheDropWas_CountingTheRowsItSaw()
     {
         using var tmp = new TempDir();

@@ -122,6 +122,9 @@ public sealed class RegisteredPanesStore : StoreBase, IRegisteredGroupStore
     /// <summary>Folds (only the heading) or unfolds a 登録グループ. Saves only when it changed.</summary>
     public bool SetGroupCollapsed(string id, bool collapsed) => ChangeGroups(g => g.SetCollapsed(id, collapsed));
 
+    /// <summary>Gives a 登録グループ's folder icon a color (null: the default). Saves only when it changed.</summary>
+    public bool SetGroupColor(string id, string? color) => ChangeGroups(g => g.SetColor(id, color));
+
     /// <summary>Moves a 登録グループ among the groups (insertIndex counted with it still in place). Saves only when it changed.</summary>
     public bool MoveGroup(string id, int insertIndex) => ChangeGroups(g => g.Move(id, insertIndex));
 

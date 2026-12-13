@@ -51,10 +51,42 @@ internal sealed class BrowserView : DockPanel, IDisposable
     /// <summary>The page moved to another URL (SourceChanged): open_tabs keeps it.</summary>
     public event Action<BrowserView>? Navigated;
 
+    /// <summary>The page's icon changed (FaviconChanged): the URL and the icon as PNG, for the ブックマーク of its site.</summary>
+    public event Action<string, byte[]>? FaviconLoaded;
+
     /// <summary>The keyboard focus is in the page (the window's keys then leave the list's ones alone).</summary>
     public bool HasFocusInside => IsKeyboardFocusWithin || _web.IsKeyboardFocusWithin;
 
     private CoreWebView2? Core => _ready && !_disposed ? _web.CoreWebView2 : null;
+
+    private async Task ReadFaviconAsync(CoreWebView2 core)
+    {
+        string url = core.Source;
+        if (string.IsNullOrEmpty(core.FaviconUri) || FaviconLoaded is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var stream = await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
+            if (_disposed || stream is null)
+            {
+                return;
+            }
+
+            using var buffer = new System.IO.MemoryStream();
+            await stream.CopyToAsync(buffer);
+            if (buffer.Length > 0)
+            {
+                FaviconLoaded?.Invoke(url, buffer.ToArray());
+            }
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or ObjectDisposedException)
+        {
+            // the page went away meanwhile: no icon this time
+        }
+    }
 
     private async Task InitializeAsync(Task<CoreWebView2Environment> environment)
     {
@@ -100,6 +132,7 @@ internal sealed class BrowserView : DockPanel, IDisposable
             Navigated?.Invoke(this);
         };
         core.DocumentTitleChanged += (_, _) => Pane.PageTitle = core.DocumentTitle;
+        core.FaviconChanged += async (_, _) => await ReadFaviconAsync(core);
         core.HistoryChanged += (_, _) =>
         {
             Pane.CanBrowseBack = core.CanGoBack;

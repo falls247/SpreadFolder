@@ -6,6 +6,7 @@ using SpreadFolder.Core.Infrastructure;
 using SpreadFolder.Core.Layout;
 using SpreadFolder.Core.Ordering;
 using SpreadFolder.Core.Paths;
+using SpreadFolder.Core.Stores;
 using SpreadFolder.Core.Transfer;
 using SpreadFolder.Shell;
 using SpreadFolder.ViewModels;
@@ -233,6 +234,7 @@ public sealed class ContextMenuFactory
             // Also for a missing folder: that is how it gets off the sidebar.
             entries.Add(MenuEntry.Separator);
             entries.Add(MoveToGroupEntry(RegisteredSectionKind.Folders, registered.Id));
+            entries.Add(ColorEntry(registered.Color, color => _vm.SetRegisteredFolderColor(registered, color), "標準のアイコン"));
             entries.Add(new("登録を解除", RemoveGlyph, true, () =>
             {
                 BeforeNavigate?.Invoke();
@@ -653,6 +655,7 @@ public sealed class ContextMenuFactory
             MoveToBookmarkFolderEntry(folder.Id),
             MenuEntry.Separator,
             new("名前の変更", RenameGlyph, true, () => _vm.RenameBookmarkFolder(folder)),
+            ColorEntry(folder.Color, color => _vm.SetBookmarkFolderColor(folder, color)),
             new("削除", DeleteGlyph, true, () => _vm.RemoveBookmarkFolder(folder)),
         };
         Open(Render(entries, target));
@@ -698,6 +701,39 @@ public sealed class ContextMenuFactory
     }
 
     /// <summary>
+    /// 「アイコンの色」 ▶ of a folder icon of the sidebar (a 登録グループ heading, a ブックマーク folder): 既定の色, then each of
+    /// <see cref="FolderColors.All"/>, a check at the current one. Only the icon changes, not the row. A 登録フォルダ row
+    /// names the default 標準のアイコン (the shell's icon; a color shows a folder of that color instead).
+    /// </summary>
+    private static MenuEntry ColorEntry(string? current, Action<string?> set, string defaultLabel = "既定の色")
+    {
+        var children = new List<MenuEntry>
+        {
+            new(defaultLabel, current is null ? CheckGlyph : FolderGlyph, current is not null, () => set(null)),
+            MenuEntry.Separator,
+        };
+        foreach (string key in FolderColors.All)
+        {
+            bool here = key == current;
+            children.Add(new(ColorNames[key], here ? CheckGlyph : FolderGlyph, !here, () => set(key)));
+        }
+
+        return new("アイコンの色", ColorGlyph, true, null, Children: children);
+    }
+
+    private static readonly Dictionary<string, string> ColorNames = new(StringComparer.Ordinal)
+    {
+        ["red"] = "赤",
+        ["orange"] = "オレンジ",
+        ["yellow"] = "黄",
+        ["green"] = "緑",
+        ["teal"] = "青緑",
+        ["blue"] = "青",
+        ["purple"] = "紫",
+        ["gray"] = "グレー",
+    };
+
+    /// <summary>
     /// The menu of a 登録ペイン row of the sidebar: 開く, 現在のペインで上書き (a group on screen and 自動記録
     /// off), 現在のグループを閉じる (its group is open), 名前の変更, 削除.
     /// </summary>
@@ -730,6 +766,7 @@ public sealed class ContextMenuFactory
             entries.Add(new("グループを上に移動", MoveUpGlyph, index > 0, () => _vm.StepRegisteredGroup(group, -1)));
             entries.Add(new("グループを下に移動", MoveDownGlyph, index >= 0 && index < count - 1, () => _vm.StepRegisteredGroup(group, +1)));
             entries.Add(new("名前の変更", RenameGlyph, true, () => _vm.RenameRegisteredGroup(group)));
+            entries.Add(ColorEntry(group.Color, color => _vm.SetRegisteredGroupColor(group, color)));
             entries.Add(new("登録グループ削除", DeleteGlyph, true, () => _vm.DeleteRegisteredGroup(group)));
         }
         else
@@ -1250,6 +1287,7 @@ public sealed class ContextMenuFactory
     private const string SelectGlyph = "\uE762"; // MultiSelect
     private const string DuplicateGlyph = "\uF413"; // CopyTo (重複ファイル)
     private const string FolderGlyph = "\uE8B7"; // Folder
+    private const string ColorGlyph = "\uE790"; // Color (フォルダーの色)
     private const string MoveUpGlyph = "\uE74A"; // Up (グループを上に移動)
     private const string MoveDownGlyph = "\uE74B"; // Down (グループを下に移動)
     private const string BrowserGlyph = "\uE774"; // Globe (このアプリのタブブラウザで開く)

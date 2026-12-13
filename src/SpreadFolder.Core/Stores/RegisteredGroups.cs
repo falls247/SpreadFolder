@@ -4,9 +4,10 @@ namespace SpreadFolder.Core.Stores;
 
 /// <summary>
 /// One 登録グループ of the sidebar (登録フォルダ or 登録ペイン, each section has its own): a named heading the
-/// rows of its members are listed under. <paramref name="Collapsed"/>: only the heading is shown.
+/// rows of its members are listed under. <paramref name="Collapsed"/>: only the heading is shown. <paramref name="Color"/>:
+/// the color of its folder icon (a key of <see cref="FolderColors"/>, null: the default).
 /// </summary>
-public sealed record RegisteredGroup(string Id, string Name, bool Collapsed = false);
+public sealed record RegisteredGroup(string Id, string Name, bool Collapsed = false, string? Color = null);
 
 /// <summary>A store whose entries can be put in 登録グループ (登録フォルダ, 登録ペイン).</summary>
 public interface IRegisteredGroupStore
@@ -23,6 +24,9 @@ public interface IRegisteredGroupStore
     bool RenameGroup(string id, string name);
 
     bool SetGroupCollapsed(string id, bool collapsed);
+
+    /// <summary>Gives the group's folder icon a color (a key of <see cref="FolderColors"/>, null: the default). Saves only when it changed.</summary>
+    bool SetGroupColor(string id, string? color);
 
     /// <summary>
     /// Moves the group <paramref name="id"/> to <paramref name="insertIndex"/> of <see cref="Groups"/> (0…Count, counted
@@ -160,13 +164,13 @@ internal sealed class RegisteredGroupList
                 continue;
             }
 
-            _groups.Add(new RegisteredGroup(dto.Id, name, dto.Collapsed));
+            _groups.Add(new RegisteredGroup(dto.Id, name, dto.Collapsed, FolderColors.Normalize(dto.Color)));
         }
     }
 
     /// <summary>The groups as written (null while there are none: the file keeps its older shape).</summary>
     public List<RegisteredGroupDto>? ToDtos() =>
-        _groups.Count == 0 ? null : _groups.Select(g => new RegisteredGroupDto { Id = g.Id, Name = g.Name, Collapsed = g.Collapsed }).ToList();
+        _groups.Count == 0 ? null : _groups.Select(g => new RegisteredGroupDto { Id = g.Id, Name = g.Name, Collapsed = g.Collapsed, Color = g.Color }).ToList();
 
     /// <summary>Adds a group at the end and returns its id; ArgumentException for a blank name.</summary>
     public string Add(string name)
@@ -220,6 +224,9 @@ internal sealed class RegisteredGroupList
 
     /// <summary>True when the group was folded or unfolded.</summary>
     public bool SetCollapsed(string id, bool collapsed) => Replace(id, g => g with { Collapsed = collapsed });
+
+    /// <summary>True when the group's color changed (an unknown color is the default).</summary>
+    public bool SetColor(string id, string? color) => Replace(id, g => g with { Color = FolderColors.Normalize(color) });
 
     private bool Replace(string id, Func<RegisteredGroup, RegisteredGroup> change)
     {

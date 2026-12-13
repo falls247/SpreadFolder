@@ -675,6 +675,28 @@ public class BookmarksStoreTests
     }
 
     [Fact]
+    public void FolderColor_RoundTrips_OnlyForFolders_AndUnknownIsTheDefault()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("bookmarks.json");
+        var store = new BookmarksStore(file, FakeClock.Fixed());
+        store.Load();
+        string folder = store.AddFolder("仕事");
+        string page = store.Add("A", "https://a.example", parentId: folder);
+        Assert.True(store.SetFolderColor(folder, "Green"));
+        Assert.False(store.SetFolderColor(folder, "green"));
+        Assert.False(store.SetFolderColor(page, "red")); // a page has no folder icon
+        store.Flush();
+
+        var reloaded = new BookmarksStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.Equal("green", reloaded.FindEntry(folder)!.Color);
+        Assert.Null(reloaded.FindEntry(page)!.Color);
+        Assert.True(reloaded.SetFolderColor(folder, "nope"));
+        Assert.Null(reloaded.FindEntry(folder)!.Color);
+    }
+
+    [Fact]
     public void ResolveDrop_AndMoveTo_PlaceRowsInFolders_AndRefuseAFolderIntoItself()
     {
         using var tmp = new TempDir();

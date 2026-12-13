@@ -206,6 +206,7 @@ public partial class MainWindow
         };
         view.NewWindowRequested += (source, url) => _ = _vm.OpenBrowserTabAsync(url, newTab: true, beside: true);
         view.Navigated += v => _vm.OnBrowserNavigated(v.Pane);
+        view.FaviconLoaded += (url, png) => _vm.StoreFavicon(url, png);
         _browsers[pane] = view;
         PaneArea.Children.Add(view);
         return view;

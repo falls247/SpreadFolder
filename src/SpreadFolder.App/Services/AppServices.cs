@@ -32,7 +32,11 @@ public sealed class AppServices : IDisposable
             stores.Settings.Current.ThumbMemoryMb);
         TypeNames = new TypeNameCache(_typeNameWorker);
         Properties = new ShellPropertyCache(_propertyWorker);
+        Favicons = new FaviconService(Path.Combine(stores.DataDirectory, FaviconService.FolderName));
     }
+
+    /// <summary>The icons of the web sites of ブックマーク (saved in the data folder, asked of the sites themselves).</summary>
+    public FaviconService Favicons { get; }
 
     /// <summary>The values of the details view's extra columns (撮影日時, 作成者…).</summary>
     public ShellPropertyCache Properties { get; }
@@ -121,6 +125,7 @@ public sealed class AppServices : IDisposable
     public void Dispose()
     {
         Thumbnails.Dispose();
+        Favicons.Dispose();
         Icons.Dispose();
         Overlays.Dispose();
         Shell.Dispose();
