@@ -44,20 +44,8 @@
                 <views:GroupHeaderView Height="{x:Static views:CardGrid.HeaderHeight}" Margin="0,0,8,0" />
             </DataTemplate>
             <DataTemplate DataType="{x:Type views:CardRow}">
-                <!-- CardRowItems: a plain automation group of the cards (no item peer per card, see ItemViewAutomationPeer.cs) -->
-                <views:CardRowItems ItemsSource="{Binding Cards}" Focusable="False" Margin="0,0,-12,12">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <views:CardView Margin="0,0,12,0" VerticalAlignment="Top"
-                                            Width="{Binding Metrics.CardWidth, RelativeSource={RelativeSource AncestorType={x:Type views:CardGrid}}}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </views:CardRowItems>
+                <!-- CardRowItems: the row's CardViews, kept when the recycled row gets other cards (CardRowItems.cs) -->
+                <views:CardRowItems Cards="{Binding Cards}" Focusable="False" Margin="0,0,-12,12" />
             </DataTemplate>
         </ItemsControl.Resources>
     </ItemsControl>

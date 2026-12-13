@@ -436,6 +436,31 @@ public sealed class CascadeController
         }
     }
 
+    /// <summary>
+    /// <paramref name="card"/> (a card, or a file card as anchor) now shows another item: CardRowItems
+    /// reuses the views of a recycled row. Before, the old view left the tree; now the same view stays,
+    /// so whatever is open or armed on it for the old item is dropped (a held F3 preview stays, as on a scroll).
+    /// </summary>
+    public void ViewRebound(FrameworkElement card)
+    {
+        if (ReferenceEquals(card, _pendingCard))
+        {
+            _pendingCard = null;
+            _overlayTimer.Stop();
+        }
+
+        if (ReferenceEquals(card, _pendingAnchor))
+        {
+            ClearPendingAnchor();
+            _overlayTimer.Stop();
+        }
+
+        if (!_holding && (ReferenceEquals(card, _card) || ReferenceEquals(card, _anchor)))
+        {
+            CloseAll();
+        }
+    }
+
     public void CardMouseLeave(CardView card)
     {
         if (ReferenceEquals(card, _card))

@@ -22,6 +22,9 @@ public interface ICardHost
 
     void CardMouseLeave(CardView card);
 
+    /// <summary>The view now shows another item (CardRowItems reuses its views): a cascade or a hover armed on it is off.</summary>
+    void CardRebound(CardView card);
+
     /// <summary>
     /// The pointer entered the name column of an item shown as a row. <paramref name="nameColumn"/> is
     /// both what is hovered and what the folder's list is placed beside (at its right edge).
@@ -116,8 +119,16 @@ public partial class CardView : UserControl
         _pointer = new ItemPointerTracker(this, () => _vm, IsOnOverlay, IsOnName);
 
         // The hint (クリックで開く / ダブルクリックで開く) follows the setting as it is when the tip opens.
-        ToolTipOpening += (_, _) =>
+        // While the list scrolls, items pass under a resting pointer: WPF shows the tip of each one at once
+        // (within BetweenShowDelay of the last tip closing), and every tip is a popup window opened and closed.
+        ToolTipOpening += (_, e) =>
         {
+            if (ScrollHover.IsScrolling)
+            {
+                e.Handled = true; // no tip while scrolling
+                return;
+            }
+
             if (_vm is { } vm)
             {
                 SetCurrentValue(ToolTipProperty, vm.ToolTipText);
@@ -247,6 +258,11 @@ public partial class CardView : UserControl
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
+        if (e.OldValue is not null)
+        {
+            Host?.CardRebound(this); // the recycled row gave this view another item: what hung on the old one goes
+        }
+
         Detach();
         Unrealize();
         OverlayHost.Content = null;
