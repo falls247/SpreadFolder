@@ -42,8 +42,16 @@ public partial class DetailsRowView : UserControl
         _pointer = new ItemPointerTracker(this, () => _vm, onName: IsOnName);
 
         // The hint (クリックで開く / ダブルクリックで開く) follows the setting as it is when the tip opens.
-        ToolTipOpening += (_, _) =>
+        // While the list scrolls, items pass under a resting pointer: WPF shows the tip of each one at once
+        // (within BetweenShowDelay of the last tip closing), and every tip is a popup window opened and closed.
+        ToolTipOpening += (_, e) =>
         {
+            if (ScrollHover.IsScrolling)
+            {
+                e.Handled = true; // no tip while scrolling
+                return;
+            }
+
             if (_vm is { } vm)
             {
                 SetCurrentValue(ToolTipProperty, vm.ToolTipText);

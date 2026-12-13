@@ -2284,6 +2284,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
         }
     }
 
+    public void CardRebound(CardView card) => _cascade.ViewRebound(card);
+
     public void CardMouseLeave(CardView card)
     {
         _cascade.CardMouseLeave(card);

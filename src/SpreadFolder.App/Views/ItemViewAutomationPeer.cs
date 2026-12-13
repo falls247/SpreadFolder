@@ -41,17 +41,6 @@ internal sealed class ItemViewAutomationPeer : FrameworkElementAutomationPeer
 }
 
 /// <summary>
-/// The cards of one row of the grid. An ItemsControl's own automation peer makes an item peer per
-/// card (and a new wrapper peer each time it is asked), all new whenever the row is rebuilt (a load,
-/// a sort, a scroll that brings the row in); this one is a plain group whose children are the cards'
-/// <see cref="ItemViewAutomationPeer"/> (found below the item containers, which have no peer).
-/// </summary>
-public sealed class CardRowItems : ItemsControl
-{
-    protected override AutomationPeer OnCreateAutomationPeer() => new PlainItemsPeer(this, AutomationControlType.Group, "CardRow");
-}
-
-/// <summary>
 /// The rows of the details list, for the same reason as <see cref="CardRowItems"/>: a plain list whose
 /// children are the shown rows' <see cref="ItemViewAutomationPeer"/> (under the scroll viewer), without
 /// an item peer per row that is new whenever the rows are rebuilt.
