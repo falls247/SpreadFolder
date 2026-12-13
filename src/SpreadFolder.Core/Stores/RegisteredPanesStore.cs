@@ -52,7 +52,7 @@ public sealed class RegisteredPanesStore : StoreBase, IRegisteredGroupStore
                 }
 
                 string addedAt = dto.AddedAt ?? string.Empty;
-                _panes.Add(new RegisteredPane(dto.Id, dto.Name.Trim(), layout, ActiveIn(layout, dto.Active), addedAt, dto.UpdatedAt ?? addedAt, _groups.Known(dto.Group)));
+                _panes.Add(new RegisteredPane(dto.Id, dto.Name.Trim(), layout, ActiveIn(layout, dto.Active), addedAt, dto.UpdatedAt ?? addedAt, _groups.Known(dto.Group), FolderColors.Normalize(dto.Color)));
             }
         }
     }
@@ -242,6 +242,37 @@ public sealed class RegisteredPanesStore : StoreBase, IRegisteredGroupStore
     /// Gives <paramref name="id"/> the name <paramref name="name"/> (trimmed). False when the id is not
     /// registered or the name is blank; saves only when the name changed.
     /// </summary>
+    /// <summary>
+    /// The color of the row's icon (a key of <see cref="FolderColors"/>; null or unknown: the default). False when the
+    /// id is unknown or nothing changed; saves only when it changed (updated_at stays: the panes are the same).
+    /// </summary>
+    public bool SetColor(string id, string? color)
+    {
+        string? key = FolderColors.Normalize(color);
+        bool changed;
+        lock (Gate)
+        {
+            int i = _panes.FindIndex(p => p.Id == id);
+            if (i < 0)
+            {
+                return false;
+            }
+
+            changed = !string.Equals(_panes[i].Color, key, StringComparison.Ordinal);
+            if (changed)
+            {
+                _panes[i] = _panes[i] with { Color = key };
+            }
+        }
+
+        if (changed)
+        {
+            RequestSave();
+        }
+
+        return changed;
+    }
+
     public bool Rename(string id, string name)
     {
         if (TrimName(name) is not { } trimmed)
@@ -382,6 +413,7 @@ public sealed class RegisteredPanesStore : StoreBase, IRegisteredGroupStore
                 Layout = p.Layout,
                 Active = p.Active,
                 Group = p.GroupId,
+                Color = p.Color,
             }).ToList(),
             Groups = _groups.ToDtos(),
         };

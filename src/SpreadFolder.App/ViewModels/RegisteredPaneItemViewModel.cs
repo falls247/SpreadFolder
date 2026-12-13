@@ -25,4 +25,8 @@ public sealed partial class RegisteredPaneItemViewModel(string id) : ObservableO
     /// <summary>The row is listed under a 登録グループ (indented).</summary>
     [ObservableProperty]
     private bool _isGrouped;
+
+    /// <summary>The color of the row's icon (a key of FolderColors, null: the default).</summary>
+    [ObservableProperty]
+    private string? _color;
 }

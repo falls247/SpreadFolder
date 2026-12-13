@@ -746,6 +746,7 @@ public sealed class ContextMenuFactory
             new("現在のグループを閉じる", ClosePaneGlyph, _vm.HasOpenGroup(row), () => _ = _vm.CloseGroupOfAsync(row)),
             MenuEntry.Separator,
             new("名前の変更", RenameGlyph, true, () => _vm.RenameRegisteredPane(row)),
+            ColorEntry(row.Color, color => _vm.SetRegisteredPaneColor(row, color)),
             new("削除", DeleteGlyph, true, () => _vm.DeleteRegisteredPane(row)),
             MenuEntry.Separator,
             MoveToGroupEntry(RegisteredSectionKind.Panes, row.Id),

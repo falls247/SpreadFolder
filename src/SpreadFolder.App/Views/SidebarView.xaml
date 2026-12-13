@@ -106,7 +106,7 @@
             </Setter>
         </Style>
 
-        <!-- The folder icon of a 登録グループ heading and of a ブックマーク folder: the color the user gave it (Color, a key of
+        <!-- The folder icon of a 登録グループ heading and of a ブックマーク folder, and the icon of a 登録ペイン row: the color the user gave it (Color, a key of
              FolderColors), else the place's default. DynamicResource, so a switch of the theme recolors it. -->
         <Style x:Key="Glyph.GroupFolder" TargetType="{x:Type TextBlock}">
             <Setter Property="Foreground" Value="{DynamicResource Brush.Muted}" />
@@ -136,6 +136,10 @@
                     <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Gray}" />
                 </DataTrigger>
             </Style.Triggers>
+        </Style>
+        <!-- The icon of a 登録ペイン row (アイコンの色), the accent by default -->
+        <Style x:Key="Glyph.Pane" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Glyph.GroupFolder}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
         </Style>
         <Style x:Key="Glyph.BookmarkFolder" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Glyph.GroupFolder}">
             <Setter Property="Foreground" Value="{DynamicResource Brush.Folder}" />
@@ -243,7 +247,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="&#xE8A9;" FontFamily="{StaticResource Font.Icons}" FontSize="14" VerticalAlignment="Center"
-                               Foreground="{DynamicResource Brush.Accent}" />
+                               Style="{StaticResource Glyph.Pane}" />
                     <TextBlock x:Name="NameText" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" />
                 </Grid>

@@ -419,6 +419,27 @@ public class RegisteredPanesStoreTests
         : node.Tab is { } tab ? $"{tab.Kind}:{tab.Root}:{tab.Path}" : "_";
 
     [Fact]
+    public void PaneColor_RoundTrips_AndTheDefaultIsNotWritten()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("registered_panes.json");
+        var store = new RegisteredPanesStore(file, FakeClock.Fixed());
+        store.Load();
+        string id = store.Add("調べもの", Split("columns", Folder(@"E:"), Recent()), 0);
+        Assert.True(store.SetColor(id, "Purple"));
+        Assert.False(store.SetColor(id, "purple"));
+        Assert.False(store.SetColor("unknown", "red"));
+        store.Flush();
+
+        var reloaded = new RegisteredPanesStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.Equal("purple", Assert.Single(reloaded.Panes).Color);
+        Assert.True(reloaded.SetColor(id, null));
+        reloaded.Flush();
+        Assert.DoesNotContain("\"color\"", File.ReadAllText(file, Encoding.UTF8));
+    }
+
+    [Fact]
     public void Panes_KeepABrowserTabsPage()
     {
         using var tmp = new TempDir();
