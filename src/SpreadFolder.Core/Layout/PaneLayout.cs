@@ -57,7 +57,7 @@ public sealed class PaneSplit<T>(SplitAxis axis, double ratio, PaneNode<T> first
 /// it does not touch are kept). A window that is not split is one leaf. <typeparamref name="T"/> is
 /// the pane (in the app, the tab the pane shows); the layout compares panes by reference.
 /// </summary>
-public sealed class PaneLayout<T>
+public sealed partial class PaneLayout<T>
     where T : class
 {
     public PaneLayout(PaneNode<T> root)

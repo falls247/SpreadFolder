@@ -728,6 +728,13 @@ public sealed class ContextMenuFactory
                 BeforeNavigate?.Invoke(); // the panes are laid out again
                 _vm.ClosePane(pane);
             }));
+            entries.Add(new("ペインを調整…", PaneAdjustGlyph, true, () =>
+            {
+                if (!_vm.IsPaneAdjusting)
+                {
+                    _vm.TogglePaneAdjust();
+                }
+            }, Keys: ShortcutId.PaneAdjust));
         }
 
         void Split(SplitAxis axis)
@@ -1198,6 +1205,7 @@ public sealed class ContextMenuFactory
     private const string SplitColumnsGlyph = "\uE90D"; // DockRight
     private const string SplitRowsGlyph = "\uE90E"; // DockBottom
     private const string ClosePaneGlyph = "\uE711"; // Cancel
+    private const string PaneAdjustGlyph = "\uE740"; // FullScreen
     private const string SaveGlyph = "\uE74E"; // Save (\u767B\u9332\u30DA\u30A4\u30F3\u306E\u4E0A\u66F8\u304D)
 
     private sealed record MenuEntry(

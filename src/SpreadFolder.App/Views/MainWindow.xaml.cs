@@ -155,6 +155,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
             }
         };
         BuildPanes();
+        WirePaneAdjust();
         WatchCrumbs(vm.ActivePane);
         WatchSelection(vm.ActivePane);
 
@@ -804,6 +805,12 @@ public partial class MainWindow : Window, IMainView, ICardHost
     {
         NoteInput();
         CancelSlowRename(); // a key while the slow second click waits: no edit box under it
+        if (_vm.IsPaneAdjusting)
+        {
+            HandlePaneAdjustKey(e); // every key is the mode's (MainWindow.PaneAdjust.cs): Delete closes a pane, never deletes a file
+            return;
+        }
+
         if (e.Key == Key.Tab)
         {
             _staleButton = null; // Tab goes to the controls on purpose: a button it lands on takes Space again
@@ -990,6 +997,15 @@ public partial class MainWindow : Window, IMainView, ICardHost
                     Key.Up => PaneDirection.Up,
                     _ => PaneDirection.Down,
                 });
+                break;
+            case Key.P when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && !IsMenuTakingKeys():
+                e.Handled = true; // ペイン調整モード (MainWindow.PaneAdjust.cs); out of it: HandlePaneAdjustKey
+                if (!e.IsRepeat)
+                {
+                    EndAddressEdit();
+                    _vm.TogglePaneAdjust();
+                }
+
                 break;
             case Key.T when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && !IsMenuTakingKeys():
                 e.Handled = true; // as the browsers: the last closed tab comes back (also with no tab open)

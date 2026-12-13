@@ -444,4 +444,86 @@ public class PaneLayoutTests
         Assert.All(zones, z => Assert.Equal(1.0 / 3, z.Width, 6));
         Assert.Throws<ArgumentException>(() => PanePresets.Build(0, new[] { "a" }));
     }
+
+    // ---- reshaping (ペイン調整モード) ----
+
+    /// <summary>Four panes as two rows: (tl | tr) over (bl | br), the bottom row's line at <paramref name="bottomRatio"/>.</summary>
+    private static PaneLayout<string> FourByRows(double bottomRatio = 0.5) => new(new PaneSplit<string>(
+        SplitAxis.Rows,
+        0.5,
+        new PaneSplit<string>(SplitAxis.Columns, 0.5, Leaf("tl"), Leaf("tr")),
+        new PaneSplit<string>(SplitAxis.Columns, bottomRatio, Leaf("bl"), Leaf("br"))));
+
+    private static (double X, double Y, double W, double H) RectOf(PaneLayout<string> layout, string pane)
+    {
+        var r = layout.Arrange().First(a => a.Pane == pane);
+        return (r.X, r.Y, r.Width, r.Height);
+    }
+
+    [Fact]
+    public void Extend_TopRightDown_ClosesBottomRight_AndRebuildsAsColumns()
+    {
+        var grown = FourByRows().Extend("tr", PaneDirection.Down);
+
+        Assert.NotNull(grown);
+        Assert.Equal("((tl / bl) | tr)", Shape(grown!.Root));
+        var tr = RectOf(grown, "tr");
+        Assert.Equal((0.5, 0.0, 0.5, 1.0), (tr.X, tr.Y, tr.W, tr.H));
+    }
+
+    [Fact]
+    public void Extend_WhenTheRowsDoNotLineUp_TrimsThePanePartlyInTheWay()
+    {
+        var grown = FourByRows(bottomRatio: 0.6).Extend("tr", PaneDirection.Down);
+
+        Assert.NotNull(grown);
+        Assert.Equal(["tl", "bl", "tr"], grown!.Panes);
+        var bl = RectOf(grown, "bl");
+        Assert.Equal(0.5, bl.W, 6); // gave up x 0.5–0.6
+        Assert.Equal(0.5, bl.Y, 6);
+    }
+
+    [Fact]
+    public void Grow_PartWay_ShrinksTheNeighbour_AndKeepsEveryPane()
+    {
+        var layout = PaneLayout<string>.Single("a").Split("a", SplitAxis.Columns, "b");
+
+        var grown = layout.Grow("a", PaneDirection.Right, 0.7);
+
+        Assert.NotNull(grown);
+        Assert.Equal("(a | b)", Shape(grown!.Root));
+        Assert.Equal(0.7, ((PaneSplit<string>)grown.Root).Ratio, 6);
+        Assert.Null(layout.Grow("a", PaneDirection.Right, 0.3)); // inward
+        Assert.Null(layout.Grow("a", PaneDirection.Right, 0.9, areaWidth: 1000)); // b would be 100 DIP wide
+    }
+
+    [Fact]
+    public void Grow_ThatWouldLeaveAnL_IsRefused()
+    {
+        // (tl / bl) | r: tl growing right over half of r's width would cut r at its left middle (an L).
+        var layout = new PaneLayout<string>(new PaneSplit<string>(
+            SplitAxis.Columns,
+            0.5,
+            new PaneSplit<string>(SplitAxis.Rows, 0.5, Leaf("tl"), Leaf("bl")),
+            Leaf("r")));
+
+        Assert.Null(layout.Grow("tl", PaneDirection.Right, 0.75));
+        var whole = layout.Extend("tl", PaneDirection.Right); // over all of r's width: r keeps its lower half
+        Assert.NotNull(whole);
+        Assert.Equal("(tl / (bl | r))", Shape(whole!.Root));
+    }
+
+    [Fact]
+    public void Equalize_GivesPanesInARowTheSameShare()
+    {
+        var layout = new PaneLayout<string>(new PaneSplit<string>(
+            SplitAxis.Columns,
+            0.8,
+            new PaneSplit<string>(SplitAxis.Columns, 0.2, Leaf("a"), Leaf("b")),
+            Leaf("c")));
+
+        var even = layout.Equalize();
+
+        Assert.All(even.Arrange(), r => Assert.Equal(1.0 / 3, r.Width, 6));
+    }
 }
