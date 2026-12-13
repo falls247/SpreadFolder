@@ -143,6 +143,7 @@ public partial class MainWindow
     /// </summary>
     private void HidePagesForDrag(bool hide)
     {
+        hide |= _vm.IsPaneAdjusting; // ペイン調整モード draws over every pane until it ends (a drag that ends meanwhile does not show them)
         if (_pagesHiddenForDrag == hide)
         {
             return;
@@ -297,7 +298,7 @@ public partial class MainWindow
 
     /// <summary>
     /// The window's keys that a browser tab keeps (<see cref="OnPreviewKeyDown"/>'s switch): the address bar, the tabs,
-    /// the shortcut list, closing and reopening tabs, a new tab (Ctrl + N), the split and the moves between panes (Ctrl + \,
+    /// the shortcut list, closing and reopening tabs, a new tab (Ctrl + N), the split, ペイン調整モード (Ctrl + Shift + P) and the moves between panes (Ctrl + \,
     /// F6, Alt + Shift + arrow). Not Backspace, Alt + ↑ ↓,
     /// Ctrl + S, Ctrl + Shift + N / D or the selection keys: they belong to the list, the page has its own.
     /// </summary>
@@ -314,6 +315,7 @@ public partial class MainWindow
             Key.F1 or Key.OemQuestion or Key.Divide => true, // ShortcutHelpWindow.IsToggleKey decides
             Key.W => mods == ModifierKeys.Control,
             Key.T => mods == (ModifierKeys.Control | ModifierKeys.Shift),
+            Key.P => mods == (ModifierKeys.Control | ModifierKeys.Shift), // ペイン調整モード
             Key.N => mods == ModifierKeys.Control, // a new tab here, not the page's new window
             Key.Oem5 or Key.OemBackslash => (mods & ~ModifierKeys.Shift) == ModifierKeys.Control,
             Key.F6 => (mods & ~ModifierKeys.Shift) == ModifierKeys.None,

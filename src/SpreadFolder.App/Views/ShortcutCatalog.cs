@@ -31,6 +31,7 @@ public enum ShortcutId
     SplitRows,
     NextPane,
     MovePane,
+    PaneAdjust,
     Search,
     FindDuplicates,
     Address,
@@ -113,6 +114,12 @@ public static class ShortcutCatalog
             new("Ctrl + Shift + \\", "操作中のペインを上下に分割", ShortcutId.SplitRows), // same branch with Shift → SplitActivePaneAsync(Rows)
             new("F6 / Shift + F6", "次 / 前のペインへ（分割しているとき）", ShortcutId.NextPane), // same switch: Key.F6 → SelectAdjacentPane
             new("Alt + Shift + ← → ↑ ↓", "その方向のペインへ（分割しているとき）", ShortcutId.MovePane), // same switch: Left / Right / Up / Down with Alt + Shift → MoveToPane
+            new("Ctrl + Shift + P", "ペイン調整モードの開始 / 終了（分割しているとき。Esc・Enter でも終了）", ShortcutId.PaneAdjust), // same switch: Key.P with Ctrl + Shift → TogglePaneAdjust; in the mode: HandlePaneAdjustKey
+            new("← → ↑ ↓", "ペイン調整モード：その方向のペインを選ぶ（Tab / F6 で順に）"), // MainWindow.HandlePaneAdjustKey → MoveToPane
+            new("Shift + ← → ↑ ↓", "ペイン調整モード：選んだペインをその方向の隣の端まで伸ばす（隣は閉じる）"), // same → ExtendActivePane
+            new("Ctrl + ← → ↑ ↓", "ペイン調整モード：選んだペインの辺の仕切りをその方向へ動かす"), // same → NudgeSplit
+            new("Delete / X", "ペイン調整モード：選んだペインを閉じる（ファイルは削除しない）"), // same → CloseActivePaneCommand
+            new("=", "ペイン調整モード：仕切りを均等に揃える"), // same: OemPlus / Add / Shift + OemMinus → EqualizePanes
         ]),
         new("検索・アドレス",
         [

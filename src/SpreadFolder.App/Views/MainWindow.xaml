@@ -452,6 +452,18 @@
             -->
             <Grid x:Name="PaneArea" />
 
+            <!--
+              ペイン調整モード (Ctrl + Shift + P): a frame, a close button and edge grips over each pane, and the keys
+              at the bottom (MainWindow.PaneAdjust.cs). Transparent, not null: it takes every press over the panes.
+            -->
+            <Canvas x:Name="PaneAdjustLayer" Background="Transparent" Visibility="Collapsed" Panel.ZIndex="9" ClipToBounds="True" />
+            <Border x:Name="PaneAdjustHint" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" Padding="14,6" CornerRadius="8"
+                    Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.BorderStrong}" BorderThickness="1"
+                    Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="10">
+                <TextBlock Foreground="{DynamicResource Brush.Text}" FontSize="12"
+                           Text="ペイン調整：矢印 選択 ／ Shift+矢印 伸ばす ／ Ctrl+矢印 仕切り ／ Delete 閉じる ／ = 均等 ／ 辺のつまみをドラッグ ／ Esc 終了" />
+            </Border>
+
             <!-- A tab dragged to the top of the panes: the layouts to drop it in (MainWindow.PaneDrag.cs draws them from PanePresets) -->
             <Border x:Name="SnapBar" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Padding="12,8,12,12" CornerRadius="10"
                     Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.BorderStrong}" BorderThickness="1"

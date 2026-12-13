@@ -230,6 +230,10 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(CanAddBlankPane));
         SplitPaneCommand.NotifyCanExecuteChanged();
         OnRegisteredPanesStateChanged();
+        if (!IsSplit)
+        {
+            IsPaneAdjusting = false; // the mode lives with a group on screen
+        }
     }
 
     /// <summary>
@@ -1318,6 +1322,187 @@ public sealed partial class MainViewModel
     }
 
     private void AnnounceLayout() => OnPropertyChanged(nameof(ShownLayout));
+
+    // ---- ペイン調整モード (Ctrl + Shift + P) ------------------------------------------------------------
+
+    /// <summary>
+    /// ペイン調整モード: while true the window takes every key for the panes (MainWindow.OnPreviewKeyDown:
+    /// nothing reaches the list, so Delete closes a pane, never deletes a file) and lays its marks over them
+    /// (MainWindow.PaneAdjust.cs). Only while a group is on screen: it ends when the group does.
+    /// </summary>
+    public bool IsPaneAdjusting
+    {
+        get => _isPaneAdjusting;
+        private set
+        {
+            if (SetProperty(ref _isPaneAdjusting, value))
+            {
+                Message.ClearPersistent();
+            }
+        }
+    }
+
+    private bool _isPaneAdjusting;
+
+    /// <summary>The step of Ctrl + an arrow in the mode (a share of the split's extent).</summary>
+    private const double SplitNudge = 0.05;
+
+    /// <summary>Ctrl + Shift + P (and the menu): into the mode, or out of it. Refused while the panes are not split.</summary>
+    public void TogglePaneAdjust()
+    {
+        if (IsPaneAdjusting)
+        {
+            IsPaneAdjusting = false;
+            return;
+        }
+
+        if (!IsSplit)
+        {
+            Message.Info("ペインを分割していないので、調整するものがありません。");
+            return;
+        }
+
+        View?.CloseCascade();
+        IsPaneAdjusting = true;
+    }
+
+    public void EndPaneAdjust() => IsPaneAdjusting = false;
+
+    /// <summary>
+    /// Shift + an arrow in the mode: the active pane grows over the pane next to it that way
+    /// (<see cref="PaneLayout{T}.Extend"/>), in an area of <paramref name="areaWidth"/> × <paramref name="areaHeight"/> DIP.
+    /// </summary>
+    public void ExtendActivePane(PaneDirection direction, double areaWidth, double areaHeight)
+    {
+        if (_shownGroup is not { } group || !group.Layout.Contains(ActivePane))
+        {
+            return;
+        }
+
+        if (group.Layout.Neighbor(ActivePane, direction) is null)
+        {
+            Message.Info("その方向にはペインがありません。");
+            return;
+        }
+
+        Reshape(ActivePane, group.Layout.Extend(ActivePane, direction, areaWidth, areaHeight));
+    }
+
+    /// <summary>A pane's edge dragged in the mode: <paramref name="pane"/>'s edge that way moves out to <paramref name="to"/> (<see cref="PaneLayout{T}.Grow"/>).</summary>
+    public void GrowPane(PaneViewModel pane, PaneDirection direction, double to, double areaWidth, double areaHeight)
+    {
+        if (_shownGroup is not { } group || !group.Layout.Contains(pane))
+        {
+            return;
+        }
+
+        Reshape(pane, group.Layout.Grow(pane, direction, to, areaWidth, areaHeight));
+    }
+
+    /// <summary>
+    /// Ctrl + an arrow in the mode: the line of the active pane's edge that way moves that way (the pane
+    /// grows); at the layout's edge, the line of the other edge (the pane shrinks). Through <see cref="SetSplitRatio"/>.
+    /// </summary>
+    public void NudgeSplit(PaneDirection direction, double areaWidth, double areaHeight)
+    {
+        if (_shownGroup is not { } group || !group.Layout.Contains(ActivePane))
+        {
+            return;
+        }
+
+        var opposite = direction switch
+        {
+            PaneDirection.Left => PaneDirection.Right,
+            PaneDirection.Right => PaneDirection.Left,
+            PaneDirection.Up => PaneDirection.Down,
+            _ => PaneDirection.Up,
+        };
+        if ((group.Layout.EdgeSplit(ActivePane, direction) ?? group.Layout.EdgeSplit(ActivePane, opposite)) is not { } split)
+        {
+            Message.Info("その方向に動かせる仕切りはありません。");
+            return;
+        }
+
+        double delta = direction is PaneDirection.Right or PaneDirection.Down ? SplitNudge : -SplitNudge;
+        double extent = SplitExtent(group.Layout, split, split.Axis == SplitAxis.Columns ? areaWidth : areaHeight);
+        SetSplitRatio(split, PaneRules.ClampRatio(split, extent, split.Ratio + delta));
+    }
+
+    /// <summary>= in the mode: every split at the even ratio (<see cref="PaneLayout{T}.Equalize"/>).</summary>
+    public void EqualizePanes()
+    {
+        if (_shownGroup is not { } group)
+        {
+            return;
+        }
+
+        SetGroupLayout(group, group.Layout.Equalize());
+        AnnounceLayout();
+        SaveLocations();
+    }
+
+    /// <summary>The extent (DIP) along its axis of <paramref name="split"/>, a node of <paramref name="layout"/>, in an area <paramref name="area"/> long that way.</summary>
+    private static double SplitExtent(PaneLayout<PaneViewModel> layout, PaneSplit<PaneViewModel> split, double area)
+    {
+        double Find(PaneNode<PaneViewModel> node, double extent)
+        {
+            if (ReferenceEquals(node, split))
+            {
+                return extent;
+            }
+
+            if (node is not PaneSplit<PaneViewModel> s)
+            {
+                return -1;
+            }
+
+            double first = s.Axis == split.Axis ? extent * s.Ratio : extent;
+            double second = s.Axis == split.Axis ? extent - first : extent;
+            double found = Find(s.First, first);
+            return found >= 0 ? found : Find(s.Second, second);
+        }
+
+        return Find(layout.Root, area);
+    }
+
+    /// <summary>
+    /// The group on screen becomes <paramref name="reshaped"/> (null: refused, with a message), with
+    /// <paramref name="grown"/> the active pane. The panes it no longer has close as by 「ペインを閉じる」
+    /// (<see cref="ClosePane"/>): their tabs stay on the strip unless the setting closes them too.
+    /// </summary>
+    private void Reshape(PaneViewModel grown, PaneLayout<PaneViewModel>? reshaped)
+    {
+        if (_shownGroup is not { } group)
+        {
+            return;
+        }
+
+        if (reshaped is null)
+        {
+            Message.Info("この形にはできません（ペインが小さくなりすぎるか、四角に分けられません）。");
+            return;
+        }
+
+        View?.CloseCascade();
+        Message.ClearPersistent();
+        foreach (var shown in VisiblePanes)
+        {
+            shown.SavedScrollOffset = View?.GetScrollOffset(shown) ?? 0;
+        }
+
+        var closed = group.Layout.Panes.Where(p => !reshaped.Contains(p)).ToList();
+        var closingTabs = Settings.PaneCloseClosesTab
+            ? closed.Where(p => !IsEmptyPane(p)).Select(TabOf).OfType<TabLayoutViewModel>().Where(Tabs.Contains).ToList()
+            : [];
+        bool keeps = SetGroupLayout(group, reshaped);
+        ActivateOnScreen(keeps ? TabOf(grown) : null);
+        foreach (var tab in closingTabs)
+        {
+            _ = CloseTabCommand.ExecuteAsync(tab); // out of the group already: only the tab closes
+        }
+
+        SaveLocations();
+    }
 
     // ---- settings.json: pane_groups / shown_group ------------------------------------------------------
 
