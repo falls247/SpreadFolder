@@ -58,6 +58,28 @@ public partial class SettingsWindow : Window
         SizeToContent = SizeToContent.Manual;
         Height = height;
         ApplyPageVisibility();
+        KeepInArea();
+    }
+
+    /// <summary>The work area (DIPs) the window must stay in: its title bar never goes above the top of the screen.</summary>
+    public Rect? FitArea { get; set; }
+
+    /// <summary>
+    /// Moves the window back into <see cref="FitArea"/>: CenterOwner placed it before its height was known (it grows
+    /// with SizeToContent), so over a maximized or high main window it could start above the screen.
+    /// </summary>
+    private void KeepInArea()
+    {
+        if (FitArea is not { } area || area.IsEmpty)
+        {
+            return;
+        }
+
+        double height = ActualHeight, width = ActualWidth;
+        double top = Math.Min(Top, area.Bottom - height);
+        Top = Math.Max(top, area.Top);
+        double left = Math.Min(Left, area.Right - width);
+        Left = Math.Max(left, area.Left);
     }
 
     private void ApplyPageVisibility()

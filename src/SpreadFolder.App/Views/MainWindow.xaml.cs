@@ -4537,15 +4537,29 @@ public partial class MainWindow : Window, IMainView, ICardHost
         }
     }
 
+    /// <summary>The work area (taskbar excluded) of the monitor the window is on, in DIPs.</summary>
+    private Rect WorkAreaInDips()
+    {
+        var center = ActualWidth > 0 ? PointToScreen(new Point(ActualWidth / 2, ActualHeight / 2)) : new Point(0, 0);
+        var area = ShellInterop.GetMonitorArea(center);
+        double scale = area.Scale > 0 ? area.Scale : 1;
+        return new Rect(area.Work.X / scale, area.Work.Y / scale, area.Work.Width / scale, area.Work.Height / scale);
+    }
+
     public bool ShowSettings(SettingsViewModel settings)
     {
         _cascade.CloseAll();
 
-        // No taller than the main window (it fits its height to the settings, which scroll beyond that).
+        // No taller than the main window (it fits its height to the settings, which scroll beyond that), nor than the
+        // work area of its monitor: a maximized window is taller than the screen (its borders lie beyond the edges), and
+        // centered on it the settings' title bar went above the top.
         var window = new SettingsWindow(settings) { Owner = this };
-        if (ActualHeight > 0)
+        var work = WorkAreaInDips();
+        window.FitArea = work;
+        double max = Math.Min(ActualHeight > 0 ? ActualHeight : double.PositiveInfinity, work.Height);
+        if (!double.IsInfinity(max))
         {
-            window.MaxHeight = ActualHeight;
+            window.MaxHeight = max;
         }
 
         _modalDepth++;

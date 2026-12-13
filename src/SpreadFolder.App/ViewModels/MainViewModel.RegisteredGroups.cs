@@ -122,6 +122,15 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>The heading menu's 色 ▶: the color of the group's folder icon (null: the default). Saved in the section's file.</summary>
+    public void SetRegisteredGroupColor(SidebarGroupViewModel group, string? color)
+    {
+        if (GroupStore(group.Section).SetGroupColor(group.Id, color))
+        {
+            RefreshSection(group.Section);
+        }
+    }
+
     /// <summary>A click on the heading (「＞」): shows or hides the members' rows. Saved in the section's file.</summary>
     public void ToggleRegisteredGroup(SidebarGroupViewModel group)
     {
@@ -275,6 +284,7 @@ public sealed partial class MainViewModel
 
             heading.Name = group.Name;
             heading.IsExpanded = !group.Collapsed;
+            heading.Color = group.Color;
             heading.Count = entries.Count(e => e.GroupId == group.Id);
         }
 

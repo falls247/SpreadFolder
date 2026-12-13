@@ -271,6 +271,7 @@ public sealed partial class MainViewModel : ObservableObject
         RegisteredSection = NewSection(SidebarSections.Registered, "登録フォルダ", settings);
         PanesSection = NewSection(SidebarSections.Panes, "登録ペイン", settings);
         BookmarksSection = NewSection(SidebarSections.Bookmarks, "ブックマーク", settings);
+        _services.Favicons.Ready += OnFaviconReady;
         PcSection = NewSection(SidebarSections.Pc, "PC", settings);
         DriveList = new DriveListViewModel(services.Icons);
 
@@ -4794,11 +4795,17 @@ public sealed partial class MainViewModel : ObservableObject
             known.TryAdd(item.Id, item);
         }
 
-        var items = _services.Stores.Registered.Folders
+        var folders = _services.Stores.Registered.Folders; // one snapshot: the colors below go by its order
+        var items = folders
             .Select(f => known.TryGetValue(f.Id, out var item) && string.Equals(item.Path, f.Path, StringComparison.Ordinal)
                 ? item
                 : new SidebarItemViewModel(f.Id, f.Path, _services.Icons))
             .ToList();
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            items[i].Color = folders[i].Color;
+        }
 
         // Minimal changes: the rows that stay keep their elements (an open cascade is anchored to one).
         for (int i = Registered.Count - 1; i >= 0; i--)
@@ -4836,6 +4843,18 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 _ = CheckRegisteredAsync(item);
             }
+        }
+    }
+
+    /// <summary>
+    /// The row menu's アイコンの色 ▶ of a 登録フォルダ: a folder of that color instead of the shell's icon (null: the
+    /// shell's icon again). Saved in registered_folders.json.
+    /// </summary>
+    public void SetRegisteredFolderColor(SidebarItemViewModel row, string? color)
+    {
+        if (_services.Stores.Registered.SetColor(row.Id, color))
+        {
+            RefreshRegistered();
         }
     }
 

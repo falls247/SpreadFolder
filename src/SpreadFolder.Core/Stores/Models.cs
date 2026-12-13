@@ -21,17 +21,19 @@ public static class ItemKinds
 /// <summary>
 /// One 登録フォルダ. <paramref name="FileId"/> is the folder's <see cref="Paths.FolderIdentity"/> (null until
 /// it was seen): it finds the folder again after a rename or move outside the app. <paramref name="GroupId"/>
-/// is the 登録グループ it is listed under (null: none).
+/// is the 登録グループ it is listed under (null: none). <paramref name="Color"/>: the row shows a folder of that color
+/// (a key of <see cref="FolderColors"/>) instead of the shell's icon (null: the shell's icon).
 /// </summary>
-public sealed record RegisteredFolder(string Id, string Path, string AddedAt, string? FileId = null, string? GroupId = null);
+public sealed record RegisteredFolder(string Id, string Path, string AddedAt, string? FileId = null, string? GroupId = null, string? Color = null);
 
 /// <summary>
 /// One 登録ペイン (registered_panes.json): a saved pane group. <paramref name="Layout"/> is a tree whose leaves
 /// are tabs or empty panes (<see cref="PaneLayoutSettings.IsValidSaved"/>), <paramref name="Active"/> the index
 /// of the active pane among its leaves in reading order. The store hands out copies of the layout.
-/// <paramref name="GroupId"/> is the 登録グループ it is listed under (null: none).
+/// <paramref name="GroupId"/> is the 登録グループ it is listed under (null: none). <paramref name="Color"/>: the color of
+/// the row's icon (a key of <see cref="FolderColors"/>, null: the default).
 /// </summary>
-public sealed record RegisteredPane(string Id, string Name, PaneNodeSetting Layout, int Active, string AddedAt, string UpdatedAt, string? GroupId = null);
+public sealed record RegisteredPane(string Id, string Name, PaneNodeSetting Layout, int Active, string AddedAt, string UpdatedAt, string? GroupId = null, string? Color = null);
 
 /// <summary>One usage record (history.json). <see cref="RecentOpens"/> is newest first, at most 10.</summary>
 public sealed record HistoryItem(
@@ -73,6 +75,10 @@ public sealed class RegisteredFolderDto
     /// <summary>The id of its 登録グループ (not written while it is in none).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Group { get; set; }
+
+    /// <summary>The color of the row's folder icon (a key of <see cref="FolderColors"/>; not written while it shows the shell's icon).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; set; }
 }
 
 public sealed class RegisteredGroupDto
@@ -84,6 +90,10 @@ public sealed class RegisteredGroupDto
     /// <summary>Only the heading is shown (not written while false).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Collapsed { get; set; }
+
+    /// <summary>The color of the heading's folder icon (a key of <see cref="FolderColors"/>; not written while null).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; set; }
 }
 
 public sealed class RegisteredPanesDocument
@@ -114,6 +124,10 @@ public sealed class RegisteredPaneDto
     /// <summary>The id of its 登録グループ (not written while it is in none).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Group { get; set; }
+
+    /// <summary>The color of the row's icon (a key of <see cref="FolderColors"/>; not written while it has the default).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; set; }
 }
 
 public sealed class HistoryDocument

@@ -37,6 +37,10 @@ public sealed partial class SidebarGroupViewModel(RegisteredSectionKind section,
     [ObservableProperty]
     private bool _isDropTarget;
 
+    /// <summary>The color of the heading's folder icon (a key of FolderColors, null: the default).</summary>
+    [ObservableProperty]
+    private string? _color;
+
     /// <summary>How many entries are in the group (shown after the name).</summary>
     [ObservableProperty]
     private int _count;

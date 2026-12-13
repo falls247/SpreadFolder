@@ -106,6 +106,45 @@
             </Setter>
         </Style>
 
+        <!-- The folder icon of a 登録グループ heading and of a ブックマーク folder, and the icon of a 登録ペイン row: the color the user gave it (Color, a key of
+             FolderColors), else the place's default. DynamicResource, so a switch of the theme recolors it. -->
+        <Style x:Key="Glyph.GroupFolder" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Muted}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Color}" Value="red">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Red}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="orange">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Orange}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="yellow">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Yellow}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="green">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Green}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="teal">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Teal}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="blue">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Blue}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="purple">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Purple}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="gray">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Gray}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- The icon of a 登録ペイン row (アイコンの色), the accent by default -->
+        <Style x:Key="Glyph.Pane" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Glyph.GroupFolder}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+        </Style>
+        <Style x:Key="Glyph.BookmarkFolder" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Glyph.GroupFolder}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Folder}" />
+        </Style>
+
         <!-- A row of 登録フォルダ or of PC (a drive): icon and name; a warning mark while it cannot be opened. -->
         <DataTemplate x:Key="SidebarRow" DataType="{x:Type vm:SidebarItemViewModel}">
             <Border x:Name="Row" Height="{DynamicResource Size.Sidebar.Row}" CornerRadius="6" Padding="8,0,6,0" Background="Transparent" Cursor="Hand"
@@ -119,7 +158,8 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Image Source="{Binding Icon}" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"
+                    <!-- the shell's icon; a 登録フォルダ given アイコンの色 shows the same folder in that color (FolderIconTint) -->
+                    <Image Source="{Binding RowIcon}" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"
                            RenderOptions.BitmapScalingMode="HighQuality" />
                     <!-- a drive row has no shell icon: a glyph for its kind (Glyph is null for a 登録フォルダ) -->
                     <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Font.Icons}" FontSize="14" VerticalAlignment="Center"
@@ -207,7 +247,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="&#xE8A9;" FontFamily="{StaticResource Font.Icons}" FontSize="14" VerticalAlignment="Center"
-                               Foreground="{DynamicResource Brush.Accent}" />
+                               Style="{StaticResource Glyph.Pane}" />
                     <TextBlock x:Name="NameText" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" />
                 </Grid>
@@ -241,7 +281,7 @@
                                Width="16" TextAlignment="Center" VerticalAlignment="Center" Margin="0,1,2,0"
                                Foreground="{DynamicResource Brush.Muted}" RenderTransformOrigin="0.5,0.5" />
                     <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13" Margin="0,0,6,0"
-                               VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}" />
+                               VerticalAlignment="Center" Style="{StaticResource Glyph.GroupFolder}" />
                     <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Margin="6,0,0,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource Brush.Muted}" Typography.NumeralAlignment="Tabular" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="SemiBold" />
@@ -264,7 +304,7 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- A row of ブックマーク: the globe and the name (the tooltip adds the URL), indented by the folders it is in; a click
+        <!-- A row of ブックマーク: the site's icon (the globe while not known) and the name (the tooltip adds the URL), indented by the folders it is in; a click
              opens the page in a browser tab, a drag puts it in a pane or (released among the section's rows) moves it. -->
         <DataTemplate x:Key="BookmarkRow" DataType="{x:Type vm:BookmarkItemViewModel}">
             <Border x:Name="Row" Height="{DynamicResource Size.Sidebar.Row}" CornerRadius="6" Padding="{Binding Indent}" Background="Transparent" Cursor="Hand"
@@ -277,12 +317,18 @@
                         <ColumnDefinition Width="24" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE774;" FontFamily="{StaticResource Font.Icons}" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Center"
-                               Foreground="{DynamicResource Brush.Accent}" />
+                    <!-- the site's icon (FaviconService); the globe while it is not known -->
+                    <TextBlock x:Name="Globe" Text="&#xE774;" FontFamily="{StaticResource Font.Icons}" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Brush.Accent}" Visibility="Collapsed" />
+                    <Image Source="{Binding Favicon}" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Favicon}" Value="{x:Null}">
+                    <Setter TargetName="Globe" Property="Visibility" Value="Visible" />
+                </DataTrigger>
                 <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Row" Property="Background" Value="{DynamicResource Brush.Surface3}" />
                 </Trigger>
@@ -303,7 +349,7 @@
                                Width="16" TextAlignment="Center" VerticalAlignment="Center" Margin="0,1,2,0"
                                Foreground="{DynamicResource Brush.Muted}" RenderTransformOrigin="0.5,0.5" />
                     <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13" Margin="0,0,6,0"
-                               VerticalAlignment="Center" Foreground="{DynamicResource Brush.Folder}" />
+                               VerticalAlignment="Center" Style="{StaticResource Glyph.BookmarkFolder}" />
                     <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Margin="6,0,0,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource Brush.Muted}" Typography.NumeralAlignment="Tabular" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

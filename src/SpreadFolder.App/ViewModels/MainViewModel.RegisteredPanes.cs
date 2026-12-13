@@ -38,6 +38,15 @@ public sealed partial class MainViewModel
     /// The rows follow the store (same order; the rows that stay keep their instances, as the 登録フォルダ
     /// rows do), and a group whose entry is gone forgets it.
     /// </summary>
+    /// <summary>The row menu's アイコンの色 ▶ of a 登録ペイン (null: the default). Saved in registered_panes.json.</summary>
+    public void SetRegisteredPaneColor(RegisteredPaneItemViewModel row, string? color)
+    {
+        if (PanesStore.SetColor(row.Id, color))
+        {
+            RefreshRegisteredPanes();
+        }
+    }
+
     private void RefreshRegisteredPanes()
     {
         var panes = PanesStore.Panes;
@@ -71,6 +80,7 @@ public sealed partial class MainViewModel
 
             row.Name = entry.Name;
             row.ToolTipText = Describe(entry);
+            row.Color = entry.Color;
         }
 
         foreach (var group in _groups.Where(g => g.RegisteredPaneId is { } id && !ids.Contains(id)))

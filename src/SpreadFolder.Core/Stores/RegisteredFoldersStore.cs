@@ -99,7 +99,7 @@ public sealed class RegisteredFoldersStore : StoreBase, IRegisteredGroupStore
                     continue;
                 }
 
-                _folders.Add(new RegisteredFolder(dto.Id, dto.Path, dto.AddedAt ?? string.Empty, string.IsNullOrWhiteSpace(dto.FileId) ? null : dto.FileId, _groups.Known(dto.Group)));
+                _folders.Add(new RegisteredFolder(dto.Id, dto.Path, dto.AddedAt ?? string.Empty, string.IsNullOrWhiteSpace(dto.FileId) ? null : dto.FileId, _groups.Known(dto.Group), FolderColors.Normalize(dto.Color)));
             }
         }
     }
@@ -169,6 +169,9 @@ public sealed class RegisteredFoldersStore : StoreBase, IRegisteredGroupStore
     /// <summary>Folds (only the heading) or unfolds a 登録グループ. Saves only when it changed.</summary>
     public bool SetGroupCollapsed(string id, bool collapsed) => ChangeGroups(g => g.SetCollapsed(id, collapsed));
 
+    /// <summary>Gives a 登録グループ's folder icon a color (null: the default). Saves only when it changed.</summary>
+    public bool SetGroupColor(string id, string? color) => ChangeGroups(g => g.SetColor(id, color));
+
     /// <summary>Moves a 登録グループ among the groups (insertIndex counted with it still in place). Saves only when it changed.</summary>
     public bool MoveGroup(string id, int insertIndex) => ChangeGroups(g => g.Move(id, insertIndex));
 
@@ -200,6 +203,37 @@ public sealed class RegisteredFoldersStore : StoreBase, IRegisteredGroupStore
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The row's icon: a folder of <paramref name="color"/> (a key of <see cref="FolderColors"/>), or the shell's icon
+    /// (null or unknown). False when the id is unknown or nothing changed; saves only when it changed.
+    /// </summary>
+    public bool SetColor(string id, string? color)
+    {
+        string? key = FolderColors.Normalize(color);
+        bool changed;
+        lock (Gate)
+        {
+            int i = _folders.FindIndex(e => e.Id == id);
+            if (i < 0)
+            {
+                return false;
+            }
+
+            changed = !string.Equals(_folders[i].Color, key, StringComparison.Ordinal);
+            if (changed)
+            {
+                _folders[i] = _folders[i] with { Color = key };
+            }
+        }
+
+        if (changed)
+        {
+            RequestSave();
+        }
+
+        return changed;
     }
 
     private bool ChangeGroups(Func<RegisteredGroupList, bool> change)
@@ -483,7 +517,7 @@ public sealed class RegisteredFoldersStore : StoreBase, IRegisteredGroupStore
         var doc = new RegisteredFoldersDocument
         {
             Version = 1,
-            Folders = _folders.Select(f => new RegisteredFolderDto { Id = f.Id, Path = f.Path, AddedAt = f.AddedAt, FileId = f.FileId, Group = f.GroupId }).ToList(),
+            Folders = _folders.Select(f => new RegisteredFolderDto { Id = f.Id, Path = f.Path, AddedAt = f.AddedAt, FileId = f.FileId, Group = f.GroupId, Color = f.Color }).ToList(),
             Groups = _groups.ToDtos(),
         };
         return JsonFile.Serialize(doc);

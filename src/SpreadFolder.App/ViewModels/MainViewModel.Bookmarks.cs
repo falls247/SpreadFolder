@@ -54,11 +54,50 @@ public sealed partial class MainViewModel
         BookmarkRows.Clear();
         foreach (var entry in BookmarksStore.VisibleRows)
         {
-            BookmarkRows.Add(entry.IsFolder ? new BookmarkFolderViewModel(entry, counts.GetValueOrDefault(entry.Id)) : new BookmarkItemViewModel(entry));
+            if (entry.IsFolder)
+            {
+                BookmarkRows.Add(new BookmarkFolderViewModel(entry, counts.GetValueOrDefault(entry.Id)));
+                continue;
+            }
+
+            var row = new BookmarkItemViewModel(entry) { Favicon = _services.Favicons.Get(entry.Url) };
+            if (row.Favicon is null)
+            {
+                _services.Favicons.Request(entry.Url); // in the background; OnFaviconReady fills the row
+            }
+
+            BookmarkRows.Add(row);
         }
 
         OnPropertyChanged(nameof(HasNoBookmarks));
         OnPropertyChanged(nameof(BookmarksCountText));
+    }
+
+    /// <summary>
+    /// A site's icon came (FaviconService.Ready, any thread): the rows of that site show it. Rows are not made anew (a
+    /// drag may hold one).
+    /// </summary>
+    private void OnFaviconReady(string key) => _dispatcher.BeginInvoke(() =>
+    {
+        foreach (var row in BookmarkRows.OfType<BookmarkItemViewModel>())
+        {
+            if (FaviconLocator.KeyOf(row.Url) == key)
+            {
+                row.Favicon = _services.Favicons.Get(row.Url);
+            }
+        }
+    });
+
+    /// <summary>
+    /// A browser tab got the icon of its page (WebView2's, as PNG): kept for the page's site, only when a ブックマーク is
+    /// of that site (the data folder does not collect the icons of every site visited).
+    /// </summary>
+    public void StoreFavicon(string? url, byte[] png)
+    {
+        if (FaviconLocator.KeyOf(url) is { } key && BookmarksStore.Items.Any(b => FaviconLocator.KeyOf(b.Url) == key))
+        {
+            _ = Task.Run(() => _services.Favicons.Store(url, png)); // decoding and the file off the UI thread
+        }
     }
 
     /// <summary>A click on a ブックマーク row: its page in a browser tab.</summary>
@@ -256,6 +295,15 @@ public sealed partial class MainViewModel
     {
         if (View?.AskName("フォルダー名の変更", "新しい名前", folder.Name) is { Length: > 0 } name
             && BookmarksStore.RenameFolder(folder.Id, name))
+        {
+            RefreshBookmarks();
+        }
+    }
+
+    /// <summary>The folder menu's 色 ▶: the color of the folder's icon (null: the default).</summary>
+    public void SetBookmarkFolderColor(BookmarkFolderViewModel folder, string? color)
+    {
+        if (BookmarksStore.SetFolderColor(folder.Id, color))
         {
             RefreshBookmarks();
         }

@@ -419,6 +419,27 @@ public class RegisteredPanesStoreTests
         : node.Tab is { } tab ? $"{tab.Kind}:{tab.Root}:{tab.Path}" : "_";
 
     [Fact]
+    public void PaneColor_RoundTrips_AndTheDefaultIsNotWritten()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("registered_panes.json");
+        var store = new RegisteredPanesStore(file, FakeClock.Fixed());
+        store.Load();
+        string id = store.Add("調べもの", Split("columns", Folder(@"E:"), Recent()), 0);
+        Assert.True(store.SetColor(id, "Purple"));
+        Assert.False(store.SetColor(id, "purple"));
+        Assert.False(store.SetColor("unknown", "red"));
+        store.Flush();
+
+        var reloaded = new RegisteredPanesStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.Equal("purple", Assert.Single(reloaded.Panes).Color);
+        Assert.True(reloaded.SetColor(id, null));
+        reloaded.Flush();
+        Assert.DoesNotContain("\"color\"", File.ReadAllText(file, Encoding.UTF8));
+    }
+
+    [Fact]
     public void Panes_KeepABrowserTabsPage()
     {
         using var tmp = new TempDir();
@@ -672,6 +693,28 @@ public class BookmarksStoreTests
         Assert.True(reloaded.Remove(work)); // the folder with everything in it
         Assert.Equal(["A", "Lost"], reloaded.Entries.Select(e => e.Name));
         Assert.Null(reloaded.Find(w1));
+    }
+
+    [Fact]
+    public void FolderColor_RoundTrips_OnlyForFolders_AndUnknownIsTheDefault()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("bookmarks.json");
+        var store = new BookmarksStore(file, FakeClock.Fixed());
+        store.Load();
+        string folder = store.AddFolder("仕事");
+        string page = store.Add("A", "https://a.example", parentId: folder);
+        Assert.True(store.SetFolderColor(folder, "Green"));
+        Assert.False(store.SetFolderColor(folder, "green"));
+        Assert.False(store.SetFolderColor(page, "red")); // a page has no folder icon
+        store.Flush();
+
+        var reloaded = new BookmarksStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.Equal("green", reloaded.FindEntry(folder)!.Color);
+        Assert.Null(reloaded.FindEntry(page)!.Color);
+        Assert.True(reloaded.SetFolderColor(folder, "nope"));
+        Assert.Null(reloaded.FindEntry(folder)!.Color);
     }
 
     [Fact]

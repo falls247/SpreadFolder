@@ -12,8 +12,9 @@ public sealed record Bookmark(string Id, string Name, string Url, string AddedAt
 /// One entry of ブックマーク as the sidebar lists it: a page (<see cref="Url"/> set) or a folder (<see cref="IsFolder"/>,
 /// which holds pages and folders, as a browser's favorites folder). <see cref="ParentId"/> is the folder it is in (null:
 /// the top level); <see cref="Depth"/> how deep (0: the top level). <see cref="Collapsed"/>: a folder whose entries are hidden.
+/// <see cref="Color"/>: the color of a folder's icon (a key of <see cref="FolderColors"/>, null: the default; always null for a page).
 /// </summary>
-public sealed record BookmarkEntry(string Id, string Name, string? Url, string? ParentId, int Depth, bool Collapsed, string AddedAt)
+public sealed record BookmarkEntry(string Id, string Name, string? Url, string? ParentId, int Depth, bool Collapsed, string AddedAt, string? Color = null)
 {
     public bool IsFolder => Url is null;
 }
@@ -63,6 +64,10 @@ public sealed class BookmarkDto
     /// <summary>A folder whose entries the sidebar hides (written only when true).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Collapsed { get; set; }
+
+    /// <summary>The color of a folder's icon (a key of <see cref="FolderColors"/>; written only for a folder that has one).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<BookmarkDto?>? Children { get; set; }
@@ -278,6 +283,33 @@ public sealed class BookmarksStore : StoreBase
         return changed;
     }
 
+    /// <summary>
+    /// Gives a folder's icon a color (a key of <see cref="FolderColors"/>; null or unknown: the default). False when the id
+    /// is not a folder or the color did not change; saves only when it changed.
+    /// </summary>
+    public bool SetFolderColor(string id, string? color)
+    {
+        string? key = FolderColors.Normalize(color);
+        bool changed;
+        lock (Gate)
+        {
+            if (NodeOf(id) is not { IsFolder: true } node)
+            {
+                return false;
+            }
+
+            changed = !string.Equals(node.Color, key, StringComparison.Ordinal);
+            node.Color = key;
+        }
+
+        if (changed)
+        {
+            RequestSave();
+        }
+
+        return changed;
+    }
+
     /// <summary>Removes a page, or a folder with everything in it.</summary>
     public bool Remove(string id)
     {
@@ -465,6 +497,7 @@ public sealed class BookmarksStore : StoreBase
             Url = n.Url,
             AddedAt = n.AddedAt,
             Collapsed = n.IsFolder && n.Collapsed,
+            Color = n.IsFolder ? n.Color : null,
             Children = n.IsFolder ? SerializeLevel(n.Id) : null,
         }).ToList();
 
@@ -486,7 +519,7 @@ public sealed class BookmarksStore : StoreBase
                 }
 
                 ids.Add(dto.Id);
-                _nodes.Add(new Node(dto.Id, name, null, dto.AddedAt ?? string.Empty) { ParentId = parentId, Collapsed = dto.Collapsed });
+                _nodes.Add(new Node(dto.Id, name, null, dto.AddedAt ?? string.Empty) { ParentId = parentId, Collapsed = dto.Collapsed, Color = FolderColors.Normalize(dto.Color) });
                 LoadLevel(dto.Children ?? [], dto.Id, depth + 1, ids);
             }
             else if (TrimUrl(dto.Url) is { } url)
@@ -521,7 +554,7 @@ public sealed class BookmarksStore : StoreBase
         return depth;
     }
 
-    private BookmarkEntry ToEntry(Node n) => new(n.Id, n.Name, n.Url, n.ParentId, DepthOf(n), n.IsFolder && n.Collapsed, n.AddedAt);
+    private BookmarkEntry ToEntry(Node n) => new(n.Id, n.Name, n.Url, n.ParentId, DepthOf(n), n.IsFolder && n.Collapsed, n.AddedAt, n.IsFolder ? n.Color : null);
 
     /// <summary>The node and everything inside it (a folder's entries, theirs and so on).</summary>
     private HashSet<string> SubtreeIds(Node node)
@@ -628,6 +661,8 @@ public sealed class BookmarksStore : StoreBase
         public string? ParentId { get; set; }
 
         public bool Collapsed { get; set; }
+
+        public string? Color { get; set; }
 
         public bool IsFolder => Url is null;
     }
