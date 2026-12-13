@@ -216,6 +216,21 @@ public partial class MainWindow : Window, IMainView, ICardHost
             _cascade.CloseAll();
             _menus.ShowBookmark(row, element);
         };
+        Sidebar.BookmarkFolderClicked += folder =>
+        {
+            _cascade.CloseAll();
+            _vm.ToggleBookmarkFolder(folder);
+        };
+        Sidebar.BookmarkFolderContextMenu += (folder, element) =>
+        {
+            _cascade.CloseAll();
+            _menus.ShowBookmarkFolder(folder, element);
+        };
+        Sidebar.BookmarksAreaContextMenu += element =>
+        {
+            _cascade.CloseAll();
+            _menus.ShowBookmarksArea(element);
+        };
         Sidebar.FileItemClicked += row =>
         {
             _cascade.CloseAll();
@@ -2820,20 +2835,37 @@ public partial class MainWindow : Window, IMainView, ICardHost
     }
 
     /// <summary>
-    /// A ブックマーク row is dragged: released on a pane on screen, its page opens there in a browser tab (MainWindow.PaneDrag.cs,
-    /// MainViewModel.OpenPageInPaneAsync); another app gets the URL as text. Nothing in the app takes it as files or registers it.
-    /// The pages on screen are hidden meanwhile, as for a 登録フォルダ row (a page would take the dropped text).
+    /// A ブックマーク row or folder is dragged. A page: released on a pane on screen, its page opens there in a browser tab
+    /// (MainWindow.PaneDrag.cs, MainViewModel.OpenPageInPaneAsync); another app gets the URL as text. Either, released among
+    /// the section's rows, moves there, also into a folder (<see cref="FileDrag.BookmarkMoveFormat"/>, SidebarView's drop
+    /// events; moved once the drag has ended: <see cref="SidebarView.TakeBookmarkDrop"/>). Nothing in the app takes it as
+    /// files or registers it. The pages on screen are hidden meanwhile, as for a 登録フォルダ row (a page would take the dropped text).
     /// </summary>
-    private void OnBookmarkDrag(BookmarkItemViewModel item)
+    private void OnBookmarkDrag(object row)
     {
         var data = new DataObject();
         data.SetData(FileDrag.SourceFormat, FileDrag.SourceFormat);
-        data.SetData(DataFormats.UnicodeText, item.Url);
-        var drag = new OutgoingDrag(data, [], moveAllowed: false, intoFolders: false) { Bookmark = (item.Name, item.Url) };
+        OutgoingDrag drag;
+        switch (row)
+        {
+            case BookmarkItemViewModel item:
+                data.SetData(FileDrag.BookmarkMoveFormat, item.Id);
+                data.SetData(DataFormats.UnicodeText, item.Url);
+                drag = new OutgoingDrag(data, [], moveAllowed: false, intoFolders: false) { Bookmark = (item.Name, item.Url) };
+                break;
+            case BookmarkFolderViewModel folder:
+                data.SetData(FileDrag.BookmarkMoveFormat, folder.Id);
+                drag = new OutgoingDrag(data, [], moveAllowed: false, intoFolders: false);
+                break;
+            default:
+                return;
+        }
+
         _cascade.BeginDrag();
         HidePagesForDrag(true);
         try
         {
+            Sidebar.TakeBookmarkDrop(); // nothing left from an earlier drag
             FileDragOut.Run(Sidebar, drag, "bookmark row");
         }
         finally
@@ -2843,6 +2875,12 @@ public partial class MainWindow : Window, IMainView, ICardHost
             SetDropMark(null);
             MarkDropView(null);
             HideDropHint();
+            Sidebar.HideBookmarksDropTargets();
+        }
+
+        if (Sidebar.TakeBookmarkDrop() is { } drop)
+        {
+            _vm.DropBookmark(drop.Id, drop.TargetId, drop.Zone);
         }
     }
 

@@ -62,7 +62,7 @@ public partial class MainWindow
             HidePagesForDrag(false);
             MarkDropView(null);
             ShowSnapBar(false);
-            Sidebar.ShowBookmarksDropTargetAt(overMarks, out _);
+            Sidebar.ShowBookmarksDropTargetAt(overMarks, out _, out _);
             return true;
         }
 
@@ -107,9 +107,10 @@ public partial class MainWindow
 
         if (BookmarksTab(tab) && Sidebar.IsOverBookmarksArea(screen))
         {
-            Sidebar.ShowBookmarksDropTargetAt(screen, out int? at);
+            Sidebar.ShowBookmarksDropTargetAt(screen, out string? markTarget, out var markZone);
+            Sidebar.HideBookmarksDropTargets();
             OnTabDraggedOverPanes(tab, null);
-            _vm.BookmarkDroppedTab(tab.ActivePane, at);
+            _vm.BookmarkDroppedTab(tab.ActivePane, markTarget, markZone);
             return false; // the tab stays where the strip's moves put it (CommitTabMove)
         }
 

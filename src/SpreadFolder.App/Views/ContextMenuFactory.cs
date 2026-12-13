@@ -615,7 +615,10 @@ public sealed class ContextMenuFactory
         Open(Render(entries, target));
     }
 
-    /// <summary>The menu of a ブックマーク row of the sidebar: 開く, 新しいタブで開く, URL をコピー, 上に / 下に移動, 編集, 削除.</summary>
+    /// <summary>
+    /// The menu of a ブックマーク row of the sidebar: 開く, 新しいタブで開く, URL をコピー, 上に / 下に移動 (within its
+    /// folder), フォルダーへ移動 ▶, 編集, 削除.
+    /// </summary>
     public void ShowBookmark(BookmarkItemViewModel row, FrameworkElement target)
     {
         var entries = new List<MenuEntry>
@@ -624,13 +627,74 @@ public sealed class ContextMenuFactory
             new("新しいタブで開く", AddGlyph, true, () => _ = _vm.OpenBookmarkInNewTabAsync(row)),
             new("URL をコピー", CopyGlyph, true, () => _vm.CopyUrl(row.Url)),
             MenuEntry.Separator,
-            new("上に移動", MoveUpGlyph, _vm.CanMoveBookmark(row, -1), () => _vm.MoveBookmark(row, -1)),
-            new("下に移動", MoveDownGlyph, _vm.CanMoveBookmark(row, +1), () => _vm.MoveBookmark(row, +1)),
+            new("上に移動", MoveUpGlyph, _vm.CanMoveBookmark(row.Id, -1), () => _vm.MoveBookmark(row.Id, -1)),
+            new("下に移動", MoveDownGlyph, _vm.CanMoveBookmark(row.Id, +1), () => _vm.MoveBookmark(row.Id, +1)),
+            MoveToBookmarkFolderEntry(row.Id),
             MenuEntry.Separator,
             new("編集（名前・URL）", RenameGlyph, true, () => _vm.EditBookmark(row)),
             new("削除", RemoveGlyph, true, () => _vm.RemoveBookmark(row)),
         };
         Open(Render(entries, target));
+    }
+
+    /// <summary>
+    /// The menu of a ブックマーク folder row: すべて新しいタブで開く, 新しいフォルダー (in it), 上に / 下に移動,
+    /// フォルダーへ移動 ▶, 名前の変更, 削除 (with everything in it).
+    /// </summary>
+    public void ShowBookmarkFolder(BookmarkFolderViewModel folder, FrameworkElement target)
+    {
+        var entries = new List<MenuEntry>
+        {
+            new($"すべて新しいタブで開く（{folder.CountText} 件）", OpenGlyph, folder.Count > 0, () => _ = _vm.OpenBookmarkFolderAsync(folder)),
+            new("新しいフォルダー", NewFolderGlyph, true, () => _vm.AddBookmarkFolder(folder.Id)),
+            MenuEntry.Separator,
+            new("上に移動", MoveUpGlyph, _vm.CanMoveBookmark(folder.Id, -1), () => _vm.MoveBookmark(folder.Id, -1)),
+            new("下に移動", MoveDownGlyph, _vm.CanMoveBookmark(folder.Id, +1), () => _vm.MoveBookmark(folder.Id, +1)),
+            MoveToBookmarkFolderEntry(folder.Id),
+            MenuEntry.Separator,
+            new("名前の変更", RenameGlyph, true, () => _vm.RenameBookmarkFolder(folder)),
+            new("削除", DeleteGlyph, true, () => _vm.RemoveBookmarkFolder(folder)),
+        };
+        Open(Render(entries, target));
+    }
+
+    /// <summary>The menu of the ブックマーク header or the blank area around its rows: ブックマークに追加, 新しいフォルダー (at the top level).</summary>
+    public void ShowBookmarksArea(FrameworkElement target)
+    {
+        var entries = new List<MenuEntry>
+        {
+            new("ブックマークに追加", AddGlyph, true, () => _vm.AddBookmarkCommand.Execute(null)),
+            new("新しいフォルダー", NewFolderGlyph, true, () => _vm.AddBookmarkFolder()),
+        };
+        Open(Render(entries, target));
+    }
+
+    /// <summary>
+    /// 「フォルダーへ移動」 ▶ of a ブックマーク row: （最上位）, each folder in tree order (indented by its depth, a check at the
+    /// one it is in; a folder cannot go into itself or its folders), 新しいフォルダー… (adds one at the top level and puts
+    /// the row in it).
+    /// </summary>
+    private MenuEntry MoveToBookmarkFolderEntry(string id)
+    {
+        string? current = _vm.BookmarkParentOf(id);
+        var children = new List<MenuEntry>
+        {
+            new("（最上位）", current is null ? CheckGlyph : FolderGlyph, current is not null, () => _vm.MoveBookmarkInto(id, null)),
+        };
+        foreach (var folder in _vm.BookmarkFolders)
+        {
+            string folderId = folder.Id;
+            bool here = folderId == current;
+            children.Add(new(
+                new string('\u3000', folder.Depth) + folder.Name,
+                here ? CheckGlyph : FolderGlyph,
+                !here && _vm.CanMoveBookmarkInto(id, folderId),
+                () => _vm.MoveBookmarkInto(id, folderId)));
+        }
+
+        children.Add(MenuEntry.Separator);
+        children.Add(new("新しいフォルダー…", AddGlyph, true, () => _vm.AddBookmarkFolder(null, id)));
+        return new("フォルダーへ移動", FolderGlyph, true, null, Children: children);
     }
 
     /// <summary>
