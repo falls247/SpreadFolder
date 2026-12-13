@@ -641,6 +641,70 @@ public class BookmarksStoreTests
         reloaded.Load();
         Assert.Equal(["First", "Top", "A", "Mid", "B", "Last"], reloaded.Items.Select(b => b.Name));
     }
+
+    [Fact]
+    public void Folders_NestAndRoundTrip_CollapsedHidesRows_RemoveTakesTheContents_AndVersion1Loads()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("bookmarks.json");
+        File.WriteAllText(file, """{"version":1,"bookmarks":[{"id":"a","name":"A","url":"https://a.example"}]}""");
+        var store = new BookmarksStore(file, FakeClock.Fixed());
+        store.Load();
+        Assert.Equal(["a"], store.Items.Select(b => b.Id)); // version 1: the flat list as is
+
+        string work = store.AddFolder("仕事");
+        string inner = store.AddFolder("社内", work);
+        string w1 = store.Add("W1", "https://w1.example", parentId: work);
+        store.Add("I1", "https://i1.example", parentId: inner);
+        store.Add("Lost", "https://lost.example", parentId: "nope"); // unknown folder: the top level
+        Assert.True(store.SetCollapsed(inner, true));
+        store.Flush();
+
+        var reloaded = new BookmarksStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.Equal(
+            [("A", 0), ("仕事", 0), ("社内", 1), ("I1", 2), ("W1", 1), ("Lost", 0)],
+            reloaded.Entries.Select(e => (e.Name, e.Depth)));
+        Assert.Equal(["A", "仕事", "社内", "W1", "Lost"], reloaded.VisibleRows.Select(e => e.Name)); // 社内 is collapsed
+        Assert.Equal(["I1", "W1"], reloaded.PagesIn(work).Select(b => b.Name));
+        Assert.True(reloaded.FindEntry(inner)!.Collapsed);
+
+        Assert.True(reloaded.Remove(work)); // the folder with everything in it
+        Assert.Equal(["A", "Lost"], reloaded.Entries.Select(e => e.Name));
+        Assert.Null(reloaded.Find(w1));
+    }
+
+    [Fact]
+    public void ResolveDrop_AndMoveTo_PlaceRowsInFolders_AndRefuseAFolderIntoItself()
+    {
+        using var tmp = new TempDir();
+        var store = new BookmarksStore(tmp.Combine("bookmarks.json"), FakeClock.Fixed());
+        store.Load();
+        string a = store.Add("A", "https://a.example");
+        string folder = store.AddFolder("F");
+        string f1 = store.Add("F1", "https://f1.example", parentId: folder);
+        string sub = store.AddFolder("S", folder);
+        string b = store.Add("B", "https://b.example");
+
+        // Rows: A, F, F1, S, B. After the open folder's heading: first in it; into: after its entries.
+        Assert.Equal(new BookmarkPlace(folder, 0), store.ResolveDrop(folder, BookmarkDropZone.After));
+        Assert.Equal(new BookmarkPlace(folder, 2), store.ResolveDrop(folder, BookmarkDropZone.Into));
+        Assert.Equal(new BookmarkPlace(null, 1), store.ResolveDrop(folder, BookmarkDropZone.Before));
+        Assert.Equal(new BookmarkPlace(null, 3), store.ResolveDrop(null, BookmarkDropZone.End));
+
+        // A dragged: counted without it.
+        Assert.Equal(new BookmarkPlace(null, 1), store.ResolveDrop(b, BookmarkDropZone.Before, a));
+        Assert.True(store.MoveTo(a, store.ResolveDrop(sub, BookmarkDropZone.Into, a)!.Value));
+        Assert.Equal(["F", "F1", "S", "A", "B"], store.Entries.Select(e => e.Name));
+        Assert.False(store.MoveTo(a, new BookmarkPlace(sub, 0))); // already there
+
+        // A folder never goes into itself or one of its folders.
+        Assert.Null(store.ResolveDrop(sub, BookmarkDropZone.Into, folder));
+        Assert.False(store.MoveTo(folder, new BookmarkPlace(sub, 0)));
+        Assert.True(store.MoveTo(sub, new BookmarkPlace(null, 0))); // out of F, with A in it
+        Assert.Equal([("S", 0), ("A", 1), ("F", 0), ("F1", 1), ("B", 0)], store.Entries.Select(e => (e.Name, e.Depth)));
+        Assert.False(store.Move(f1, -1)); // the only entry of F
+    }
 }
 
 public class HistoryStoreTests

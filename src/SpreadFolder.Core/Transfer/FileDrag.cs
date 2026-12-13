@@ -47,6 +47,12 @@ public static class FileDrag
     public const string SidebarReorderFormat = "SpreadFolder.SidebarReorder";
 
     /// <summary>
+    /// Private format of a ブックマーク row or folder of the sidebar (its id): dropped among the section's rows it moves
+    /// there, also into a folder (the same drag of a page carries its URL as text for other apps and panes).
+    /// </summary>
+    public const string BookmarkMoveFormat = "SpreadFolder.BookmarkMove";
+
+    /// <summary>
     /// Only real file system paths are dragged (<c>E:\…</c>, <c>\\server\share\…</c>); anything
     /// else would mean nothing to the app that receives it.
     /// </summary>

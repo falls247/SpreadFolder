@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using SpreadFolder.Core.Input;
+using SpreadFolder.Core.Stores;
 using SpreadFolder.Core.Transfer;
 using SpreadFolder.ViewModels;
 
@@ -39,8 +40,14 @@ public partial class SidebarView : UserControl
     /// <summary>As <see cref="PanesMaxShare"/>, for the ブックマーク rows.</summary>
     private const double BookmarksMaxShare = 0.25;
 
-    /// <summary>The ブックマーク row pressed with the left button (a release on it is a click).</summary>
-    private BookmarkItemViewModel? _pressedBookmark;
+    /// <summary>The ブックマーク row or folder pressed with the left button (a release on it is a click).</summary>
+    private object? _pressedBookmark;
+
+    /// <summary>The ブックマーク folder a dragged row (or a browser tab) would go into (highlighted; null: none).</summary>
+    private BookmarkFolderViewModel? _bookmarkDropFolder;
+
+    /// <summary>Where the ブックマーク row dragged now was released among the section's rows (taken by <see cref="TakeBookmarkDrop"/>).</summary>
+    private (string Id, string? TargetId, BookmarkDropZone Zone)? _bookmarkDrop;
 
     /// <summary>The 登録ファイル row pressed with the left button (a release on it is a click).</summary>
     private RegisteredFileItemViewModel? _pressedFile;
@@ -126,6 +133,15 @@ public partial class SidebarView : UserControl
         RegisteredBody.DragOver += OnReorderDragOver;
         RegisteredBody.DragLeave += OnReorderDragLeave;
         RegisteredBody.Drop += OnReorderDrop;
+
+        // A dragged ブックマーク row moves among the section's rows (or to the end, over the header).
+        foreach (var part in new FrameworkElement[] { BookmarksHeader, BookmarksBody })
+        {
+            part.DragEnter += OnBookmarkMoveDragOver;
+            part.DragOver += OnBookmarkMoveDragOver;
+            part.DragLeave += OnBookmarkMoveDragLeave;
+            part.Drop += OnBookmarkMoveDrop;
+        }
         GiveFeedback += OnReorderGiveFeedback; // raised on the drag source, which is this control
     }
 
@@ -171,8 +187,20 @@ public partial class SidebarView : UserControl
     /// <summary>A ブックマーク row was right-clicked (its menu).</summary>
     public event Action<BookmarkItemViewModel, FrameworkElement>? BookmarkContextMenu;
 
-    /// <summary>A ブックマーク row is dragged (pressed and moved past the drag distance): MainWindow runs the drag to a pane.</summary>
-    public event Action<BookmarkItemViewModel>? BookmarkDragRequested;
+    /// <summary>
+    /// A ブックマーク row or folder is dragged (pressed and moved past the drag distance): MainWindow runs the drag (a page
+    /// to a pane; either among the section's rows, see <see cref="TakeBookmarkDrop"/>).
+    /// </summary>
+    public event Action<object>? BookmarkDragRequested;
+
+    /// <summary>A ブックマーク folder was clicked (its entries are shown or hidden).</summary>
+    public event Action<BookmarkFolderViewModel>? BookmarkFolderClicked;
+
+    /// <summary>A ブックマーク folder was right-clicked (its menu).</summary>
+    public event Action<BookmarkFolderViewModel, FrameworkElement>? BookmarkFolderContextMenu;
+
+    /// <summary>The ブックマーク header or the blank area around its rows was right-clicked (its menu: 新しいフォルダー…).</summary>
+    public event Action<FrameworkElement>? BookmarksAreaContextMenu;
 
     /// <summary>A 登録ファイル row was clicked (the file opens).</summary>
     public event Action<RegisteredFileItemViewModel>? FileItemClicked;
@@ -500,12 +528,14 @@ public partial class SidebarView : UserControl
         MoveRowDrag(e);
     }
 
-    private static BookmarkItemViewModel? BookmarkOf(object sender) => (sender as FrameworkElement)?.DataContext as BookmarkItemViewModel;
+    /// <summary>The ブックマーク row or folder of a row element (null: neither).</summary>
+    private static object? BookmarkOf(object sender) =>
+        (sender as FrameworkElement)?.DataContext is { } row and (BookmarkItemViewModel or BookmarkFolderViewModel) ? row : null;
 
     private void OnBookmarkRowLeftDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        _pressedBookmark = BookmarkOf(sender);
+        _pressedBookmark = e.ClickCount == 1 ? BookmarkOf(sender) : null; // a double click on a folder folds it once
         _pressedAt = e.GetPosition(this);
     }
 
@@ -533,7 +563,15 @@ public partial class SidebarView : UserControl
         _pressedBookmark = null;
         if (BookmarkOf(sender) is { } item && ReferenceEquals(item, pressed))
         {
-            BookmarkClicked?.Invoke(item);
+            switch (item)
+            {
+                case BookmarkItemViewModel page:
+                    BookmarkClicked?.Invoke(page);
+                    break;
+                case BookmarkFolderViewModel folder:
+                    BookmarkFolderClicked?.Invoke(folder);
+                    break;
+            }
         }
     }
 
@@ -541,11 +579,83 @@ public partial class SidebarView : UserControl
     {
         e.Handled = true;
         _pressedBookmark = null;
-        if (sender is FrameworkElement row && BookmarkOf(sender) is { } item)
+        if (sender is not FrameworkElement row)
         {
-            BookmarkContextMenu?.Invoke(item, row);
+            return;
+        }
+
+        switch (BookmarkOf(sender))
+        {
+            case BookmarkItemViewModel page:
+                BookmarkContextMenu?.Invoke(page, row);
+                break;
+            case BookmarkFolderViewModel folder:
+                BookmarkFolderContextMenu?.Invoke(folder, row);
+                break;
         }
     }
+
+    private void OnBookmarksAreaRightUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (!TakeRockerRelease() && sender is FrameworkElement area)
+        {
+            BookmarksAreaContextMenu?.Invoke(area);
+        }
+    }
+
+    // ---- a ブックマーク row dragged among the section's rows (drag-and-drop events: the drag also goes to panes) ----
+
+    private static string? BookmarkMoveOf(DragEventArgs e) =>
+        e.Data.GetDataPresent(FileDrag.BookmarkMoveFormat) ? e.Data.GetData(FileDrag.BookmarkMoveFormat) as string : null;
+
+    private void OnBookmarkMoveDragOver(object sender, DragEventArgs e)
+    {
+        if (BookmarkMoveOf(e) is not { } id)
+        {
+            return; // anything else: the window's business
+        }
+
+        e.Handled = true;
+        bool ok = ShowBookmarksTarget(PointFromScreenOf(e), id, out _, out _);
+        e.Effects = ok ? DragDropEffects.Copy & e.AllowedEffects : DragDropEffects.None;
+    }
+
+    private void OnBookmarkMoveDragLeave(object sender, DragEventArgs e)
+    {
+        if (BookmarkMoveOf(e) is not null)
+        {
+            HideBookmarksDropTargets(); // moving onto the other part (header / body) shows it again
+        }
+    }
+
+    private void OnBookmarkMoveDrop(object sender, DragEventArgs e)
+    {
+        if (BookmarkMoveOf(e) is not { } id)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        bool ok = ShowBookmarksTarget(PointFromScreenOf(e), id, out string? target, out var zone);
+        HideBookmarksDropTargets();
+        _bookmarkDrop = ok ? (id, target, zone) : null;
+        e.Effects = ok ? DragDropEffects.Copy & e.AllowedEffects : DragDropEffects.None;
+    }
+
+    /// <summary>
+    /// Where the ブックマーク row dragged last was released among the section's rows (null: elsewhere, or where it cannot
+    /// go); cleared by the call. MainWindow moves it once the drag has ended (the rows are made anew then).
+    /// </summary>
+    public (string Id, string? TargetId, BookmarkDropZone Zone)? TakeBookmarkDrop()
+    {
+        var drop = _bookmarkDrop;
+        _bookmarkDrop = null;
+        return drop;
+    }
+
+    /// <summary>The pointer of a drag event in physical screen pixels (what <see cref="ShowBookmarksTarget"/> takes).</summary>
+    private Point PointFromScreenOf(DragEventArgs e) => PointToScreen(e.GetPosition(this));
 
     private void OnFileRowLeftUp(object sender, MouseButtonEventArgs e)
     {
@@ -732,24 +842,135 @@ public partial class SidebarView : UserControl
     public bool IsOverBookmarksArea(Point screen) => Contains(BookmarksHeader, screen) || Contains(BookmarksBody, screen);
 
     /// <summary>
-    /// Shows where a browser tab dragged from the strip would go in ブックマーク, the pointer at <paramref name="screen"/>
-    /// (physical pixels): over the rows a line between them, as 登録フォルダ (<paramref name="insertIndex"/> is the index
-    /// in <see cref="MainViewModel.Bookmarks"/>); over the header, a folded section or one without rows the whole
-    /// section is marked and <paramref name="insertIndex"/> is null (at the end).
+    /// Share of a ブックマーク folder row's height, at its top and at its bottom, where a drop lands before or after the
+    /// folder; in between it goes into the folder.
     /// </summary>
-    public void ShowBookmarksDropTargetAt(Point screen, out int? insertIndex)
+    private const double FolderEdgeShare = 0.25;
+
+    /// <summary>
+    /// Shows where a browser tab dragged from the strip would go in ブックマーク, the pointer at <paramref name="screen"/>
+    /// (physical pixels), as <see cref="ShowBookmarksTarget"/> does for a row.
+    /// </summary>
+    public void ShowBookmarksDropTargetAt(Point screen, out string? targetId, out BookmarkDropZone zone) =>
+        ShowBookmarksTarget(screen, null, out targetId, out zone);
+
+    /// <summary>
+    /// Shows where a drop at <paramref name="screen"/> (physical pixels) lands in ブックマーク and gives the row and zone
+    /// (<see cref="BookmarksStore.ResolveDrop"/>): over a page row, its upper half is before it and the lower half after
+    /// it (a line); over a folder row, its edges (<see cref="FolderEdgeShare"/>) are before / after it and the middle is
+    /// into it (the folder highlighted); below the rows, the end of the top level (a line under them). Over the header, a
+    /// folded section or one without rows the whole section is marked (<see cref="BookmarkDropZone.End"/>). With
+    /// <paramref name="movingId"/> (a row of the section dragged), false and nothing shown where it cannot go (a folder
+    /// into itself or one of its folders).
+    /// </summary>
+    private bool ShowBookmarksTarget(Point screen, string? movingId, out string? targetId, out BookmarkDropZone zone)
     {
-        insertIndex = null;
-        if (_vm?.BookmarksSection.IsExpanded == true && BookmarkRows.Items.Count > 0 && Contains(BookmarksBody, screen))
+        targetId = null;
+        zone = BookmarkDropZone.End;
+        BookmarkFolderViewModel? into = null;
+        double lineY = -1;
+        int lineDepth = 0;
+        bool overRows = _vm?.BookmarksSection.IsExpanded == true && BookmarkRowList.Items.Count > 0 && Contains(BookmarksBody, screen);
+        if (overRows)
         {
-            insertIndex = ShowRowTarget(BookmarkRows, BookmarksBody, BookmarksDropLine, BookmarksBody.PointFromScreen(screen));
+            Point p = BookmarksBody.PointFromScreen(screen);
+            for (int i = 0; i < BookmarkRowList.Items.Count; i++)
+            {
+                if (BookmarkRowList.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement container)
+                {
+                    continue;
+                }
+
+                double top = container.TranslatePoint(new Point(0, 0), BookmarksBody).Y;
+                double height = container.ActualHeight;
+                (string id, int depth, var folder) = container.DataContext switch
+                {
+                    BookmarkFolderViewModel f => (f.Id, f.Depth, f),
+                    BookmarkItemViewModel b => (b.Id, b.Depth, (BookmarkFolderViewModel?)null),
+                    _ => (string.Empty, 0, null),
+                };
+                if (id.Length == 0)
+                {
+                    continue;
+                }
+
+                // Below this row: after it, unless a later row is under the pointer (the last one found stands).
+                lineY = top + height;
+                lineDepth = depth;
+                if (p.Y >= top + height)
+                {
+                    targetId = null;
+                    zone = BookmarkDropZone.End;
+                    lineDepth = 0;
+                    continue;
+                }
+
+                targetId = id;
+                double edge = folder is null ? height / 2 : height * FolderEdgeShare;
+                if (p.Y < top + edge)
+                {
+                    zone = BookmarkDropZone.Before;
+                    lineY = top;
+                }
+                else if (folder is not null && p.Y < top + height - edge)
+                {
+                    zone = BookmarkDropZone.Into;
+                    into = folder;
+                }
+                else
+                {
+                    zone = BookmarkDropZone.After;
+                    if (folder is { IsExpanded: true } && i + 1 < BookmarkRowList.Items.Count && DepthOfRow(BookmarkRowList.Items[i + 1]) > depth)
+                    {
+                        lineDepth = depth + 1; // first in the open folder
+                    }
+                }
+
+                break;
+            }
         }
-        else
+
+        bool ok = movingId is null || _vm?.CanDropBookmark(movingId, targetId, zone) == true;
+        MarkBookmarkDropFolder(ok ? into : null);
+        if (!ok || !overRows || into is not null || lineY < 0 || lineY > BookmarksBody.ActualHeight)
         {
             BookmarksDropLine.Visibility = Visibility.Collapsed;
         }
+        else
+        {
+            double indent = 8 + (lineDepth * BookmarkFolderViewModel.IndentStep);
+            BookmarksDropLine.Margin = new Thickness(indent, Math.Max(0, lineY - 1), 8, 0);
+            BookmarksDropLine.Visibility = Visibility.Visible;
+        }
 
-        BookmarksDropMark.Visibility = insertIndex is null ? Visibility.Visible : Visibility.Collapsed;
+        BookmarksDropMark.Visibility = ok && !overRows ? Visibility.Visible : Visibility.Collapsed;
+        return ok;
+    }
+
+    private static int DepthOfRow(object row) => row switch
+    {
+        BookmarkFolderViewModel f => f.Depth,
+        BookmarkItemViewModel b => b.Depth,
+        _ => 0,
+    };
+
+    private void MarkBookmarkDropFolder(BookmarkFolderViewModel? folder)
+    {
+        if (ReferenceEquals(folder, _bookmarkDropFolder))
+        {
+            return;
+        }
+
+        if (_bookmarkDropFolder is not null)
+        {
+            _bookmarkDropFolder.IsDropTarget = false;
+        }
+
+        _bookmarkDropFolder = folder;
+        if (folder is not null)
+        {
+            folder.IsDropTarget = true;
+        }
     }
 
     /// <summary>Hides what <see cref="ShowBookmarksDropTargetAt"/> showed.</summary>
@@ -757,6 +978,7 @@ public partial class SidebarView : UserControl
     {
         BookmarksDropLine.Visibility = Visibility.Collapsed;
         BookmarksDropMark.Visibility = Visibility.Collapsed;
+        MarkBookmarkDropFolder(null);
     }
 
     private static bool Contains(FrameworkElement element, Point screen)

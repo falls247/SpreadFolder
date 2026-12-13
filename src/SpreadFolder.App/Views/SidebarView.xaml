@@ -264,9 +264,10 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- A row of ブックマーク: the globe and the name (the tooltip adds the URL); a click opens the page in a browser tab, a drag puts it in a pane. -->
+        <!-- A row of ブックマーク: the globe and the name (the tooltip adds the URL), indented by the folders it is in; a click
+             opens the page in a browser tab, a drag puts it in a pane or (released among the section's rows) moves it. -->
         <DataTemplate x:Key="BookmarkRow" DataType="{x:Type vm:BookmarkItemViewModel}">
-            <Border x:Name="Row" Height="{DynamicResource Size.Sidebar.Row}" CornerRadius="6" Padding="8,0,6,0" Background="Transparent" Cursor="Hand"
+            <Border x:Name="Row" Height="{DynamicResource Size.Sidebar.Row}" CornerRadius="6" Padding="{Binding Indent}" Background="Transparent" Cursor="Hand"
                     ToolTip="{Binding ToolTipText}" ToolTipService.InitialShowDelay="900" ToolTipService.Placement="Mouse"
                     AutomationProperties.Name="{Binding Name}"
                     MouseLeftButtonDown="OnBookmarkRowLeftDown" MouseLeftButtonUp="OnBookmarkRowLeftUp" MouseRightButtonUp="OnBookmarkRowRightUp"
@@ -288,9 +289,47 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- A folder of ブックマーク (as a browser's favorites folder): 「＞」 (down while open), the folder, the name and how
+             many pages are in it. A click shows or hides its entries (listed under it, indented); a right-click opens its
+             menu; a drag moves it with everything in it. A row dragged onto its middle goes into it (IsDropTarget). -->
+        <DataTemplate x:Key="BookmarkFolderRow" DataType="{x:Type vm:BookmarkFolderViewModel}">
+            <Border x:Name="Row" Height="{DynamicResource Size.Sidebar.Row}" CornerRadius="6" Padding="{Binding Indent}" Background="Transparent" Cursor="Hand"
+                    ToolTip="クリックで開く / 折りたたむ（ドラッグで移動、右クリックでフォルダーのメニュー）" ToolTipService.InitialShowDelay="900" ToolTipService.Placement="Mouse"
+                    AutomationProperties.Name="{Binding Name}"
+                    MouseLeftButtonDown="OnBookmarkRowLeftDown" MouseLeftButtonUp="OnBookmarkRowLeftUp" MouseRightButtonUp="OnBookmarkRowRightUp"
+                    MouseMove="OnBookmarkRowMove">
+                <DockPanel>
+                    <TextBlock x:Name="Chevron" DockPanel.Dock="Left" Text="&#xE70D;" FontFamily="{StaticResource Font.Icons}" FontSize="9"
+                               Width="16" TextAlignment="Center" VerticalAlignment="Center" Margin="0,1,2,0"
+                               Foreground="{DynamicResource Brush.Muted}" RenderTransformOrigin="0.5,0.5" />
+                    <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13" Margin="0,0,6,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource Brush.Folder}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Margin="6,0,0,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Brush.Muted}" Typography.NumeralAlignment="Tabular" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource Brush.Surface3}" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                    <Setter TargetName="Chevron" Property="RenderTransform">
+                        <Setter.Value>
+                            <RotateTransform Angle="-90" />
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <views:SidebarRowTemplateSelector x:Key="FolderRows" Group="{StaticResource GroupRow}" Item="{StaticResource SidebarRow}" />
         <views:SidebarRowTemplateSelector x:Key="PaneRows" Group="{StaticResource GroupRow}" Item="{StaticResource PaneRow}" />
         <views:SidebarRowTemplateSelector x:Key="FileRows" Group="{StaticResource GroupRow}" Item="{StaticResource FileRow}" />
+        <views:SidebarRowTemplateSelector x:Key="BookmarkRows" Group="{StaticResource BookmarkFolderRow}" Item="{StaticResource BookmarkRow}" />
     </UserControl.Resources>
 
     <Grid>
@@ -399,7 +438,7 @@
                     Visibility="Collapsed" IsHitTestVisible="False" />
         </Grid>
 
-        <DockPanel x:Name="BookmarksHeader" Grid.Row="8" Margin="6,2,6,0" Background="Transparent">
+        <DockPanel x:Name="BookmarksHeader" Grid.Row="8" Margin="6,2,6,0" Background="Transparent" AllowDrop="True" MouseRightButtonUp="OnBookmarksAreaRightUp">
             <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Width="30" Height="28" FontSize="14" Content="&#xE710;" Margin="2,0,0,0"
                     ToolTip="ブックマークに追加（表示中の Web ページ、なければ URL を入力。Ctrl + D）" AutomationProperties.Name="ブックマークに追加"
                     Command="{Binding AddBookmarkCommand}" />
@@ -407,10 +446,11 @@
                     Tag="{Binding DataContext.BookmarksCountText, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" />
         </DockPanel>
 
-        <!-- The rows of ブックマーク (no drag of a row: the row menu moves a row up / down; a browser tab from the strip drops between them). -->
-        <Grid x:Name="BookmarksBody" Grid.Row="9" Background="Transparent" Visibility="{Binding BookmarksSection.IsExpanded, Converter={StaticResource BoolToVis}}">
+        <!-- The rows of ブックマーク, folders and pages. A dragged row (or a browser tab from the strip) lands between them or
+             into a folder (ShowBookmarksTarget: the line, or the folder highlighted). -->
+        <Grid x:Name="BookmarksBody" Grid.Row="9" Background="Transparent" AllowDrop="True" MouseRightButtonUp="OnBookmarksAreaRightUp" Visibility="{Binding BookmarksSection.IsExpanded, Converter={StaticResource BoolToVis}}">
             <ScrollViewer x:Name="BookmarksScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <ItemsControl x:Name="BookmarkRows" ItemsSource="{Binding Bookmarks}" ItemTemplate="{StaticResource BookmarkRow}" Focusable="False" Margin="6,2,6,8" />
+                <ItemsControl x:Name="BookmarkRowList" ItemsSource="{Binding BookmarkRows}" ItemTemplateSelector="{StaticResource BookmarkRows}" Focusable="False" Margin="6,2,6,8" />
             </ScrollViewer>
 
             <TextBlock Margin="14,4,12,8" VerticalAlignment="Top" TextWrapping="Wrap" FontSize="{DynamicResource Size.Sidebar.HintFont}"
@@ -418,7 +458,7 @@
                        Text="Web ページのタブで Ctrl + D、または見出しの右のボタンで追加できます"
                        Visibility="{Binding HasNoBookmarks, Converter={StaticResource BoolToVis}}" />
 
-            <!-- where a browser tab dragged from the strip lands among the rows (ShowBookmarksDropTargetAt) -->
+            <!-- where a dragged row or a browser tab dragged from the strip lands among the rows (ShowBookmarksTarget) -->
             <Border x:Name="BookmarksDropLine" Height="2" CornerRadius="1" Margin="8,0" VerticalAlignment="Top" Background="{DynamicResource Brush.Accent}"
                     Visibility="Collapsed" IsHitTestVisible="False" />
         </Grid>
