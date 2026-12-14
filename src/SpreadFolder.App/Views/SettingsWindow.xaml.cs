@@ -68,19 +68,7 @@ public partial class SettingsWindow : Window
     /// Moves the window back into <see cref="FitArea"/>: CenterOwner placed it before its height was known (it grows
     /// with SizeToContent), so over a maximized or high main window it could start above the screen.
     /// </summary>
-    private void KeepInArea()
-    {
-        if (FitArea is not { } area || area.IsEmpty)
-        {
-            return;
-        }
-
-        double height = ActualHeight, width = ActualWidth;
-        double top = Math.Min(Top, area.Bottom - height);
-        Top = Math.Max(top, area.Top);
-        double left = Math.Min(Left, area.Right - width);
-        Left = Math.Max(left, area.Left);
-    }
+    private void KeepInArea() => WindowFit.KeepIn(this, FitArea);
 
     private void ApplyPageVisibility()
     {

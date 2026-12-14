@@ -15,9 +15,13 @@ public partial class ShortcutHelpWindow : Window
         InitializeComponent();
         GroupList.ItemsSource = ShortcutCatalog.Groups;
         Loaded += (_, _) => ListScroller.Focus();
+        ContentRendered += (_, _) => WindowFit.KeepIn(this, FitArea);
         SourceInitialized += (_, _) => (Application.Current as App)?.Theme?.ApplyTitleBar(this);
         PreviewKeyDown += OnKeyDown;
     }
+
+    /// <summary>The work area (DIPs) the window must stay in: its title bar never goes above the top of the screen.</summary>
+    public Rect? FitArea { get; set; }
 
     /// <summary>F1 / Ctrl + / (as in <see cref="IsToggleKey"/>) close it again.</summary>
     private void OnKeyDown(object sender, KeyEventArgs e)
