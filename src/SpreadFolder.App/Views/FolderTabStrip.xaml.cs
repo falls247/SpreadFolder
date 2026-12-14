@@ -623,6 +623,16 @@ public partial class FolderTabStrip : UserControl
         }
     }
 
+    /// <summary>× of a collapsed group's item: closes every tab of the group (as 「現在のグループを閉じる」 of the tab's menu).</summary>
+    private void OnCloseGroupClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm is not null && sender is FrameworkElement { DataContext: TabLayoutViewModel tab })
+        {
+            Interacted?.Invoke();
+            _ = _vm.CloseGroupOfAsync(tab);
+        }
+    }
+
     private static TabLayoutViewModel? TabAt(object? source) =>
         CardView.FindAncestor<ButtonBase>(source as DependencyObject) is null
             ? (source as FrameworkElement)?.DataContext as TabLayoutViewModel

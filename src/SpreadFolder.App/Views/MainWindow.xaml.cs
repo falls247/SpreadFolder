@@ -4520,10 +4520,15 @@ public partial class MainWindow : Window, IMainView, ICardHost
     private void ShowShortcutHelp()
     {
         _cascade.CloseAll();
+        // No taller than the main window nor than the work area of its monitor (the list scrolls beyond that): a
+        // maximized window is taller than the screen, and centered on it the list's title bar went above the top.
         var window = new ShortcutHelpWindow { Owner = this };
-        if (ActualHeight > 0)
+        var work = WorkAreaInDips();
+        window.FitArea = work;
+        double max = Math.Min(ActualHeight > 0 ? ActualHeight : double.PositiveInfinity, work.Height);
+        if (!double.IsInfinity(max))
         {
-            window.MaxHeight = ActualHeight; // the list scrolls beyond that
+            window.MaxHeight = max;
         }
 
         _modalDepth++;

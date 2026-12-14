@@ -69,8 +69,22 @@
                             <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Btn.TabClose}" AutomationProperties.Name="タブを閉じる"
                                     Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                     CommandParameter="{Binding}" />
-                            <TextBlock x:Name="Glyph" DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13"
-                                       VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Brush.Folder}" />
+                            <!--
+                              The first tab of a pane group: its icon is the group's × (as a collapsed group's icon). Other tabs: not hit
+                              (IsHitTestVisible), so a press on the icon is a press on the tab (TabAt skips buttons).
+                            -->
+                            <Button x:Name="GlyphButton" DockPanel.Dock="Left" Focusable="False" VerticalAlignment="Center" IsHitTestVisible="False"
+                                    AutomationProperties.Name="グループを閉じる" Click="OnCloseGroupClick" ToolTipService.InitialShowDelay="400">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="{x:Type Button}">
+                                        <Border Background="Transparent">
+                                            <ContentPresenter />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock x:Name="Glyph" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13"
+                                           VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Brush.Folder}" />
+                            </Button>
                             <TextBlock x:Name="TitleText" Text="{Binding StripTitle}" FontSize="13" TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" Margin="0,0,4,0" Foreground="{DynamicResource Brush.Muted}" />
                         </DockPanel>
@@ -81,19 +95,35 @@
                           the icon is the group (FolderTabStrip.EndPress).
                         -->
                         <DockPanel x:Name="CollapsedPanel" Margin="10,0,8,0" Visibility="Collapsed" AutomationProperties.Name="{Binding CollapsedTitle}">
-                            <TextBlock x:Name="CollapsedGlyph" DockPanel.Dock="Left" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13"
-                                       Background="Transparent" VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Brush.Folder}"
-                                       ToolTipService.InitialShowDelay="400">
-                                <TextBlock.ToolTip>
-                                    <ItemsControl ItemsSource="{Binding CollapsedMembers}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="{x:Type vm:TabLayoutViewModel}">
-                                                <TextBlock Text="{Binding MemberToolTip}" Margin="0,1" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </TextBlock.ToolTip>
-                            </TextBlock>
+                            <!--
+                              The icon is the group's ×: under the pointer the folder turns into × (the same icon font: the width does
+                              not change, so the strip does not shift), and a click closes every tab of the group (as 「現在のグループを
+                              閉じる」). A button, so a press on it is no group drag (TabAt).
+                            -->
+                            <Button x:Name="GroupCloseButton" DockPanel.Dock="Left" Focusable="False" Cursor="Hand" VerticalAlignment="Center"
+                                    AutomationProperties.Name="グループを閉じる" Click="OnCloseGroupClick" ToolTipService.InitialShowDelay="400">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="{x:Type Button}">
+                                        <Border Background="Transparent">
+                                            <ContentPresenter />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <Button.ToolTip>
+                                    <StackPanel>
+                                        <TextBlock Text="クリックでグループのタブをすべて閉じる" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ItemsControl ItemsSource="{Binding CollapsedMembers}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:TabLayoutViewModel}">
+                                                    <TextBlock Text="{Binding MemberToolTip}" Margin="0,1" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Button.ToolTip>
+                                <TextBlock x:Name="CollapsedGlyph" Text="&#xE8B7;" FontFamily="{StaticResource Font.Icons}" FontSize="13"
+                                           VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Brush.Folder}" />
+                            </Button>
                             <ItemsControl x:Name="Segments" ItemsSource="{Binding CollapsedMembers}" Focusable="False" VerticalAlignment="Center"
                                           Visibility="{Binding ShowsShortNames, Converter={StaticResource BoolToVis}}">
                                 <ItemsControl.ItemsPanel>
@@ -107,9 +137,18 @@
                                             <TextBlock x:Name="Divider" Text=" | " FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}" />
                                             <Grid x:Name="Segment" Background="Transparent" ToolTip="{Binding MemberToolTip}" ToolTipService.InitialShowDelay="700"
                                                   MouseEnter="OnSegmentEnter" MouseMove="OnSegmentMove" MouseLeave="OnTabLeave">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
                                                 <TextBlock x:Name="SegmentText" Text="{Binding ShortTitle}" FontSize="13" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource Brush.Muted}" />
                                                 <Border x:Name="SegmentLine" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,-5" CornerRadius="1" Background="Transparent" />
+                                                <!-- this name's tab's ×: only under the pointer, and while its list is open (see the short tab's ×) -->
+                                                <Button x:Name="SegmentClose" Grid.Column="1" Style="{StaticResource Btn.TabClose}" Width="18" Height="18" Margin="2,0,0,0"
+                                                        Visibility="Collapsed" AutomationProperties.Name="タブを閉じる" ToolTip="タブを閉じる"
+                                                        Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                        CommandParameter="{Binding}" />
                                             </Grid>
                                         </StackPanel>
                                         <DataTemplate.Triggers>
@@ -143,11 +182,13 @@
                                             </DataTrigger>
                                             <Trigger SourceName="Segment" Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="SegmentText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                                <Setter TargetName="SegmentClose" Property="Visibility" Value="Visible" />
                                             </Trigger>
                                             <!-- the list of this name's tab is open under the item: as under the pointer, no tooltip over the list -->
                                             <DataTrigger Binding="{Binding IsHoverHeld}" Value="True">
                                                 <Setter TargetName="SegmentText" Property="Foreground" Value="{DynamicResource Brush.Text}" />
                                                 <Setter TargetName="Segment" Property="ToolTipService.IsEnabled" Value="False" />
+                                                <Setter TargetName="SegmentClose" Property="Visibility" Value="Visible" />
                                             </DataTrigger>
                                             <!-- the tab of the group's active pane -->
                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
@@ -303,11 +344,21 @@
                             <MultiDataTrigger.Conditions>
                                 <Condition Binding="{Binding IsTitleShort}" Value="True" />
                                 <Condition Binding="{Binding IsSelected}" Value="False" />
-                                <!-- under the pointer the × shows, so a short tab closes without being shown first -->
-                                <Condition Binding="{Binding IsMouseOver, ElementName=Tab}" Value="False" />
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
                         </MultiDataTrigger>
+                        <!--
+                          after the trigger above: under the pointer the × shows (any short tab: one not shown, one in a pane of the
+                          group on screen), so it closes without being shown first; and it stays while the tab's list is open under
+                          it: the pointer leaves the tab for the list, and a × going away would narrow the tab, shift the strip
+                          (TabsShifted) and close the list.
+                        -->
+                        <Trigger SourceName="Tab" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="CloseButton" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsHoverHeld}" Value="True">
+                            <Setter TargetName="CloseButton" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding IsTitleHidden}" Value="True">
                             <Setter TargetName="TitleText" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Glyph" Property="Margin" Value="0,0,4,0" />
@@ -335,6 +386,21 @@
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Surface3}" />
                         </MultiDataTrigger>
+                        <!-- after the kind triggers (they set the icon): the first tab of a group, its icon turns into the group's × under the pointer -->
+                        <DataTrigger Binding="{Binding IsGroupStart}" Value="True">
+                            <Setter TargetName="GlyphButton" Property="IsHitTestVisible" Value="True" />
+                            <Setter TargetName="GlyphButton" Property="Cursor" Value="Hand" />
+                            <Setter TargetName="GlyphButton" Property="ToolTip" Value="クリックでグループのタブをすべて閉じる" />
+                        </DataTrigger>
+                        <Trigger SourceName="GlyphButton" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Glyph" Property="Text" Value="&#xE711;" />
+                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </Trigger>
+                        <!-- the pointer on the group's icon: it turns into the group's × -->
+                        <Trigger SourceName="GroupCloseButton" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="CollapsedGlyph" Property="Text" Value="&#xE711;" />
+                            <Setter TargetName="CollapsedGlyph" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                        </Trigger>
                         <!-- the group is on screen: the accent line under its item -->
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
