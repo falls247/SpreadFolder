@@ -66,4 +66,12 @@ public interface IFileSystem
 
     /// <summary>Size and time stamp of a single path, or null when it does not exist.</summary>
     FsEntry? GetEntry(string path);
+
+    /// <summary>
+    /// The entry is a link (junction, symbolic link, mount point) that a recursive walk must not
+    /// follow (loops). A reparse point is not always one: every folder of a OneDrive / SharePoint
+    /// sync root is a cloud-files reparse point and is an ordinary folder to walk. The default
+    /// treats every reparse point as a link; <see cref="RealFileSystem"/> reads the link target.
+    /// </summary>
+    bool IsLink(in FsEntry entry) => entry.IsReparsePoint;
 }

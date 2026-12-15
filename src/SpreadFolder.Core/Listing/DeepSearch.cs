@@ -22,7 +22,7 @@ public enum DeepSearchEnd
 /// <see cref="RunAsync"/>, which answers in a moment for what it holds) and a walk of the folders
 /// (complete, also where nothing is indexed). An index hit is checked on the disk and against the
 /// listing filter before it counts (the index may be behind). The walk does not follow junctions
-/// or symbolic links (no loops) and skips folders it cannot read. Pool threads only.
+/// or symbolic links (no loops; cloud-files folders such as OneDrive / SharePoint are walked: <see cref="IFileSystem.IsLink"/>) and skips folders it cannot read. Pool threads only.
 /// </summary>
 public static class DeepSearch
 {
@@ -104,7 +104,7 @@ public static class DeepSearch
             var pending = new Queue<string>();
             foreach (var entry in Children(fileSystem, start, listing, ct))
             {
-                if (entry.IsDirectory && !entry.IsReparsePoint)
+                if (entry.IsDirectory && !fileSystem.IsLink(entry))
                 {
                     pending.Enqueue(entry.FullPath);
                 }
@@ -121,7 +121,7 @@ public static class DeepSearch
                         Full();
                     }
 
-                    if (entry.IsDirectory && !entry.IsReparsePoint)
+                    if (entry.IsDirectory && !fileSystem.IsLink(entry))
                     {
                         pending.Enqueue(entry.FullPath);
                     }

@@ -21,6 +21,7 @@ public sealed class FakeFileSystem : IFileSystem
 {
     private readonly Dictionary<string, List<FsEntry>> _dirs = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _files = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _cloud = new(StringComparer.OrdinalIgnoreCase);
 
     public int EnumerateCalls;
 
@@ -28,6 +29,15 @@ public sealed class FakeFileSystem : IFileSystem
     public ManualResetEventSlim? Gate { get; set; }
 
     public List<string> Enumerated { get; } = [];
+
+    /// <summary>A cloud-files folder (OneDrive / SharePoint): a reparse point that is not a link.</summary>
+    public FakeFileSystem AddCloudFolder(string path)
+    {
+        _cloud.Add(path);
+        return AddFolder(path, reparse: true);
+    }
+
+    public bool IsLink(in FsEntry entry) => entry.IsReparsePoint && !_cloud.Contains(entry.FullPath);
 
     public FakeFileSystem AddFolder(string path, bool reparse = false, FileAttributes extra = 0)
     {

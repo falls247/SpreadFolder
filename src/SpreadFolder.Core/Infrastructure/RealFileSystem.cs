@@ -78,6 +78,29 @@ public sealed class RealFileSystem : IFileSystem
         }
     }
 
+    /// <summary>
+    /// Only reparse points with a link target (junction, symbolic link, mount point) are links.
+    /// Cloud-files placeholders (OneDrive / SharePoint) have none: <see cref="FileSystemInfo.LinkTarget"/>
+    /// reads the reparse data without hydrating. When it cannot be read, the entry counts as a link (not followed).
+    /// </summary>
+    public bool IsLink(in FsEntry entry)
+    {
+        if (!entry.IsReparsePoint)
+        {
+            return false;
+        }
+
+        try
+        {
+            FileSystemInfo info = entry.IsDirectory ? new DirectoryInfo(entry.FullPath) : new FileInfo(entry.FullPath);
+            return info.LinkTarget is not null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return true;
+        }
+    }
+
     public FsEntry? GetEntry(string path)
     {
         try
