@@ -185,7 +185,7 @@ public static class ContentSearch
                     {
                         if (entry.IsDirectory)
                         {
-                            if (recursive && !entry.IsReparsePoint)
+                            if (recursive && !fs.IsLink(entry))
                             {
                                 pending.Enqueue(entry.FullPath);
                             }

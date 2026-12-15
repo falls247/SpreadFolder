@@ -37,6 +37,18 @@ public class DeepSearchTests
     }
 
     [Fact]
+    public async Task Walk_EntersCloudFilesFolders()
+    {
+        // OneDrive / SharePoint: every synced folder is a reparse point, but not a link
+        var fs = Tree().AddCloudFolder(@"C:\r\spo").AddCloudFolder(@"C:\r\spo\sub").AddFile(@"C:\r\spo\sub\report 3.xlsx");
+
+        var found = await Run(fs, index: null);
+
+        Assert.Contains(@"C:\r\spo\sub\report 3.xlsx", found);
+        Assert.DoesNotContain(@"C:\r\link\report loop.txt", found);
+    }
+
+    [Fact]
     public async Task Index_IsMergedWithoutDuplicates_StaleAndFilteredHitsDropped_FailureFallsBackToTheWalk()
     {
         var fs = Tree();

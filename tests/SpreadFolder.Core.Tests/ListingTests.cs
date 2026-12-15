@@ -327,6 +327,8 @@ public class CoverFinderTests
             var listing = FolderLister.List(RealFileSystem.Instance, root, ListingFilter.None, CancellationToken.None);
             Assert.True(listing.Entries.Single().IsReparsePoint);
             Assert.True(listing.Entries.Single().IsDirectory);
+            Assert.True(RealFileSystem.Instance.IsLink(listing.Entries.Single()));
+            Assert.False(RealFileSystem.Instance.IsLink(RealFileSystem.Instance.GetEntry(root)!.Value));
             Assert.Null(CoverFinder.Find(RealFileSystem.Instance, root, null, ListingFilter.None, CancellationToken.None));
         }
         finally
