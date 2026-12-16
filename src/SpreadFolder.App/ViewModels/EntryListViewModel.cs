@@ -25,9 +25,11 @@ public sealed partial class EntryRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isKeySelected;
 
-    public EntryRowViewModel(FsEntry entry, NavLocation target, IconCache icons, ArchiveEntryRef? archive = null)
+    public EntryRowViewModel(FsEntry entry, NavLocation target, IconCache icons, ArchiveEntryRef? archive = null, Views.AnchorFolders? childFolders = null, Action? open = null)
     {
         _icons = icons;
+        ChildFolders = childFolders;
+        OpenAction = open;
         Name = entry.Name;
         Path = entry.FullPath;
         IsFolder = entry.IsDirectory;
@@ -47,6 +49,21 @@ public sealed partial class EntryRowViewModel : ObservableObject
 
     /// <summary>The row is an entry of a zip archive (<see cref="Archive"/>).</summary>
     public bool IsInArchive => Archive is not null;
+
+    /// <summary>
+    /// The fixed folders the child list of this row shows: a 登録ペイン of a collapsed 登録グループ (<see cref="IsPaneEntry"/>);
+    /// null for a row of the file system.
+    /// </summary>
+    public Views.AnchorFolders? ChildFolders { get; }
+
+    /// <summary>What a click on a <see cref="IsPaneEntry"/> row does (opens the 登録ペイン).</summary>
+    public Action? OpenAction { get; }
+
+    /// <summary>
+    /// The row stands for a 登録ペイン, not for a file or folder: <see cref="Path"/> is empty, it is never made an item
+    /// (<see cref="ToItemRef"/>), dragged or given a menu; its click runs <see cref="OpenAction"/>.
+    /// </summary>
+    public bool IsPaneEntry => OpenAction is not null;
 
     /// <summary>
     /// A zip archive of the file system whose contents its child list shows (setting ZIP の中身を一覧で表示,
@@ -80,7 +97,7 @@ public sealed partial class EntryRowViewModel : ObservableObject
     private string? _linkFolder;
 
     /// <summary>A folder, or a shortcut to one: resting on the row opens its list.</summary>
-    public bool OpensAsFolder => IsFolder || LinkFolder is not null || ArchiveFolder is not null;
+    public bool OpensAsFolder => IsFolder || LinkFolder is not null || ArchiveFolder is not null || ChildFolders is not null;
 
     /// <summary>The folder that is listed: <see cref="LinkFolder"/> for a shortcut, else the row's own path.</summary>
     public string FolderPath => LinkFolder ?? (ChildArchive is { } archive ? archive.DisplayPath : Path);
@@ -109,7 +126,7 @@ public sealed partial class EntryRowViewModel : ObservableObject
     {
         get
         {
-            if (!_iconRequested)
+            if (!_iconRequested && !IsPaneEntry) // a 登録ペイン row draws a glyph instead
             {
                 _iconRequested = true;
                 if (IsInArchive && !IsFolder ? _icons.TryGetGeneric(Name, out var cached) : _icons.TryGet(Path, IsFolder, out cached))
@@ -126,7 +143,9 @@ public sealed partial class EntryRowViewModel : ObservableObject
         }
     }
 
-    public string ToolTipText => _toolTip ??= IsFolder
+    public string ToolTipText => _toolTip ??= IsPaneEntry
+        ? $"{Name}\nクリックでペイングループを開く"
+        : IsFolder
         ? (IsInArchive ? Name : $"{Name}\nクリックでこのフォルダに移動")
         : $"{Name}\n{Formatting.FileSize(Length)} · {Formatting.DateTimeText(new DateTimeOffset(DateTime.SpecifyKind(ModifiedUtc, DateTimeKind.Utc)))}\n{(IsInArchive ? "クリックでコピーを開く（読み取り専用）" : "クリックで開く")}";
 
@@ -184,7 +203,7 @@ public sealed partial class EntryListViewModel : ObservableObject
     /// <summary>The order of the rows (<see cref="Views.ICascadeAnchor.SortMode"/>); null keeps the listing's order.</summary>
     private readonly CardSortMode? _sortMode;
 
-    public EntryListViewModel(string path, NavLocation location, IconCache icons, bool foldersOnly = false, ArchiveEntryRef? archive = null, CardSortMode? sortMode = null)
+    public EntryListViewModel(string path, NavLocation location, IconCache icons, bool foldersOnly = false, ArchiveEntryRef? archive = null, CardSortMode? sortMode = null, Views.AnchorFolders? folders = null)
     {
         _icons = icons;
         _foldersOnly = foldersOnly;
@@ -192,8 +211,15 @@ public sealed partial class EntryListViewModel : ObservableObject
         Path = path;
         Location = location;
         Archive = archive;
-        Title = archive?.Name ?? PathTools.DisplayName(path);
+        Folders = folders;
+        Title = folders?.Title ?? archive?.Name ?? PathTools.DisplayName(path);
     }
+
+    /// <summary>
+    /// The fixed folders this list shows (a collapsed 登録グループ, <see cref="Views.ICascadeAnchor.Folders"/>); null for a
+    /// folder or a zip archive. <see cref="Path"/> and <see cref="Location"/> are then only placeholders: the header opens nothing.
+    /// </summary>
+    public Views.AnchorFolders? Folders { get; }
 
     /// <summary>
     /// The place in a zip archive this list shows (setting ZIP の中身を一覧で表示); null for a folder.
@@ -218,7 +244,9 @@ public sealed partial class EntryListViewModel : ObservableObject
 
     public bool ShowFileCount => CountsKnown && (FileCount > 0 || FolderCount == 0);
 
-    public string ToolTipText => Archive is { } archive
+    public string ToolTipText => Folders is { } folders
+        ? $"登録グループ「{folders.Title}」"
+        : Archive is { } archive
         ? $"{archive.DisplayPath}\nクリックで {System.IO.Path.GetFileName(archive.ArchivePath)} を開く"
         : $"{Path}\nクリックでこのフォルダに移動";
 
@@ -227,6 +255,39 @@ public sealed partial class EntryListViewModel : ObservableObject
         if (State == ListState.Loading)
         {
             StatusText = NetworkPaths.IsRoot(Path) ? "ネットワーク上の PC を探しています…" : "応答がありません（待機中…）";
+        }
+    }
+
+    /// <summary>
+    /// Shows <see cref="Folders"/>: each row is a folder opening as the root of a folder tab, or a 登録ペイン
+    /// (<see cref="EntryRowViewModel.IsPaneEntry"/>) whose child list is its folders. No disk access.
+    /// </summary>
+    public void ApplyFolders()
+    {
+        var folders = Folders?.Items ?? [];
+        var rows = new EntryRowViewModel[folders.Count];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var f = folders[i];
+            var entry = new FsEntry(f.Name, f.Path, true, false, 0, DateTime.MinValue, FileAttributes.Directory);
+            rows[i] = new EntryRowViewModel(entry, new NavLocation(TabKind.Folder, PathTools.NormalizeOrSelf(f.Path), string.Empty), _icons, childFolders: f.Children, open: f.Open);
+        }
+
+        FolderCount = rows.Length;
+        FileCount = 0;
+        CountsKnown = rows.Length > 0;
+        HeaderCounts = $"フォルダ {rows.Length:N0}";
+        OnPropertyChanged(nameof(ShowFolderCount));
+        OnPropertyChanged(nameof(ShowFileCount));
+        Rows = rows;
+        if (rows.Length == 0)
+        {
+            StatusText = "フォルダはありません";
+            State = ListState.Empty;
+        }
+        else
+        {
+            State = ListState.Ready;
         }
     }
 

@@ -220,6 +220,17 @@ public partial class SidebarView : UserControl
     /// <summary>A 登録グループ heading was clicked (its members are shown or hidden).</summary>
     public event Action<SidebarGroupViewModel>? GroupClicked;
 
+    /// <summary>The pointer entered a group's heading (a collapsed group lists its folders when the pointer rests there).</summary>
+    public event Action<FrameworkElement, SidebarGroupViewModel>? GroupEntered;
+
+    /// <summary>The pointer moved on a heading with no button held (as <see cref="ItemMoved"/>).</summary>
+    public event Action<FrameworkElement, SidebarGroupViewModel, Point>? GroupMoved;
+
+    public event Action<FrameworkElement>? GroupLeft;
+
+    /// <summary>A heading was pressed (a click or a drag follows): its list must not open, and closes when open.</summary>
+    public event Action<SidebarGroupViewModel>? GroupPressed;
+
     /// <summary>
     /// A 登録グループ heading was dragged and released among its section's rows: the group goes to the insertion index
     /// of the section's groups (0…Count, counted with the group still in place).
@@ -1095,9 +1106,35 @@ public partial class SidebarView : UserControl
 
     private static SidebarGroupViewModel? GroupOf(object sender) => (sender as FrameworkElement)?.DataContext as SidebarGroupViewModel;
 
+    private void OnGroupEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement row && GroupOf(sender) is { } group && _groupDrag is null)
+        {
+            GroupEntered?.Invoke(row, group);
+        }
+    }
+
+    private void OnGroupLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement row)
+        {
+            if (ReferenceEquals(row, _noRearm))
+            {
+                _noRearm = null;
+            }
+
+            GroupLeft?.Invoke(row);
+        }
+    }
+
     private void OnGroupLeftDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
+        if (GroupOf(sender) is { } pressedGroup)
+        {
+            GroupPressed?.Invoke(pressedGroup);
+        }
+
         bool rightHeld = e.RightButton == MouseButtonState.Pressed;
         _rocker.LeftDown(rightHeld, null); // never arms on a heading
         if (rightHeld)
@@ -1119,6 +1156,15 @@ public partial class SidebarView : UserControl
         {
             ShowGroupTarget(drag, e);
             return;
+        }
+
+        if (sender is FrameworkElement hovered
+            && !ReferenceEquals(hovered, _noRearm)
+            && e.LeftButton == MouseButtonState.Released
+            && e.RightButton == MouseButtonState.Released
+            && GroupOf(sender) is { } hoveredGroup)
+        {
+            GroupMoved?.Invoke(hovered, hoveredGroup, e.GetPosition(this));
         }
 
         if (_pressedGroup is not { } group || !ReferenceEquals(group, GroupOf(sender)) || e.LeftButton != MouseButtonState.Pressed
@@ -1253,6 +1299,7 @@ public partial class SidebarView : UserControl
 
         if (GroupOf(sender) is { } group && ReferenceEquals(group, pressed))
         {
+            _noRearm = sender as FrameworkElement; // folded or unfolded: its list does not come back under the pointer
             GroupClicked?.Invoke(group);
         }
     }
@@ -1260,6 +1307,7 @@ public partial class SidebarView : UserControl
     private void OnGroupRightUp(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
+        _noRearm = sender as FrameworkElement; // the menu takes over
         if (!TakeRockerRelease() && sender is FrameworkElement row && GroupOf(sender) is { } group)
         {
             GroupAreaContextMenu?.Invoke(group.Section, group, row);

@@ -1002,7 +1002,7 @@ public sealed class CascadeController
         level.List.RowClicked += (_, row) => OnRowClicked(row);
         level.List.RowContextMenu += (_, row, element) =>
         {
-            if (!row.IsInArchive)
+            if (!row.IsInArchive && !row.IsPaneEntry)
             {
                 ShowMenu(ItemOf(row), element);
             }
@@ -1010,7 +1010,7 @@ public sealed class CascadeController
         level.List.RowExplorerRequested += (_, row) => OnRowExplorer(row);
         level.List.RowDragRequested += (_, row) =>
         {
-            if (!row.IsInArchive)
+            if (!row.IsInArchive && !row.IsPaneEntry)
             {
                 DragOut(row, ItemOf(row), "row");
             }
@@ -1029,8 +1029,11 @@ public sealed class CascadeController
             TrackPointer(flyout); // its own window: the main window does not see these moves
             flyout.MouseEnter += (_, _) => OnFlyoutEnter(level);
             flyout.MouseLeave += (_, _) => Restart(_exitTimer);
-            flyout.HeaderClicked += _ => OnHeaderClicked(level);
-            flyout.HeaderContextMenu += _ => ShowMenu(HeaderOf(level), flyout.HeaderElement);
+            if (level.Model.Folders is null) // the header of a 登録グループ's list stands for no folder
+            {
+                flyout.HeaderClicked += _ => OnHeaderClicked(level);
+                flyout.HeaderContextMenu += _ => ShowMenu(HeaderOf(level), flyout.HeaderElement);
+            }
             flyout.CardElement.SizeChanged += (_, _) => Position(level, reveal: false);
         }
     }
@@ -1253,6 +1256,15 @@ public sealed class CascadeController
 
     private void OnRowClicked(EntryRowViewModel row)
     {
+        if (row.OpenAction is { } open)
+        {
+            // A 登録ペイン of a collapsed 登録グループ: opens its pane group, as a click on its sidebar row.
+            ActivateWindow();
+            CloseAll();
+            open();
+            return;
+        }
+
         if (row.IsInArchive)
         {
             if (!row.IsFolder)
@@ -1280,6 +1292,11 @@ public sealed class CascadeController
     /// <summary>Right button held + left click on a row, then released: the row is shown in Explorer.</summary>
     private void OnRowExplorer(EntryRowViewModel row)
     {
+        if (row.IsPaneEntry)
+        {
+            return; // no folder of its own
+        }
+
         var item = row.Archive is { } entry ? ArchiveItem(entry) : ItemOf(row);
         ActivateWindow();
         CloseAll();
@@ -1390,7 +1407,7 @@ public sealed class CascadeController
 
         Rect anchor = parent.Flyout is { } pf ? ScreenRect(pf.CardElement) : ScreenRect(parent.Card!);
         bool preferLeft = parent.Flyout is not null && parent.DirectionLeft; // keep going left once we went left
-        OpenFlyout(parent.Index + 1, row.FolderPath, row.FolderTarget, container, anchor, preferLeft, row, archive: row.ChildArchive);
+        OpenFlyout(parent.Index + 1, row.FolderPath, row.FolderTarget, container, anchor, preferLeft, row, archive: row.ChildArchive, folders: row.ChildFolders);
         parent.ActiveRow = row;
         row.IsActive = true;
     }
@@ -1424,6 +1441,14 @@ public sealed class CascadeController
             return;
         }
 
+        if (item.Folders is { } folders)
+        {
+            // A collapsed 登録グループ: the folders of its members, each the root of a folder tab (the location is a placeholder).
+            OpenFlyout(0, string.Empty, new NavLocation(TabKind.Folder, string.Empty, string.Empty), hover, anchorRect, preferLeft: false, parentRow: null, below: item.OpensBelow, folders: folders);
+            item.IsHoverHeld = true;
+            return;
+        }
+
         if (item.Target is not { } target)
         {
             return;
@@ -1438,7 +1463,7 @@ public sealed class CascadeController
     /// height of <paramref name="origin"/> (the row it hangs at, also what its window is created on: <see cref="OpenOn"/>),
     /// or, when <paramref name="below"/> (<see cref="ICascadeAnchor.OpensBelow"/>), under <paramref name="anchor"/>.
     /// </summary>
-    private void OpenFlyout(int index, string path, NavLocation target, FrameworkElement origin, Rect anchor, bool preferLeft, EntryRowViewModel? parentRow, bool below = false, ArchiveEntryRef? archive = null)
+    private void OpenFlyout(int index, string path, NavLocation target, FrameworkElement origin, Rect anchor, bool preferLeft, EntryRowViewModel? parentRow, bool below = false, ArchiveEntryRef? archive = null, AnchorFolders? folders = null)
     {
         Rect rowRect = ScreenRect(origin);
         var monitor = MonitorOf(rowRect);
@@ -1446,7 +1471,7 @@ public sealed class CascadeController
         // FoldersOnly narrows only the first list (the crumb's subfolders); deeper lists show files too, like any cascade.
         // SortMode (a tab header: the tab's order) applies to every level of the cascade; a zip's list keeps its own order.
         var model = new EntryListViewModel(path, target, _services.Icons, foldersOnly: index == 0 && archive is null && _anchorItem is { FoldersOnly: true }, archive,
-            sortMode: archive is null ? _anchorItem?.SortMode : null);
+            sortMode: archive is null ? _anchorItem?.SortMode : null, folders: folders);
         var view = new FlyoutView { DataContext = model };
         double room = monitor.Work.Height; // physical pixels
         if (below)
@@ -1595,6 +1620,18 @@ public sealed class CascadeController
     private async Task LoadLevelAsync(Level level)
     {
         var ct = level.Cts.Token;
+        if (level.Model.Folders is not null)
+        {
+            level.Model.ApplyFolders(); // fixed folders (a collapsed 登録グループ): nothing to read
+            if (level.SelectFirstWhenLoaded && level.Model.Rows.Count > 0)
+            {
+                level.SelectFirstWhenLoaded = false;
+                SetKeyRow(level, level.Model.Rows[0]);
+            }
+
+            return;
+        }
+
         try
         {
             bool truncated = false;

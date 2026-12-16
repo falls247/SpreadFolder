@@ -261,6 +261,11 @@ public partial class MainWindow : Window, IMainView, ICardHost
             _cascade.CloseAll();
             _menus.ShowRegisteredPane(row, element);
         };
+        // A collapsed 登録グループ's heading is an anchor too: resting on it lists the folders of its members (SidebarGroupViewModel as ICascadeAnchor).
+        Sidebar.GroupEntered += (row, group) => _cascade.AnchorMouseEnter(row, row, group);
+        Sidebar.GroupMoved += (row, group, position) => _cascade.AnchorMouseMove(row, row, group, position);
+        Sidebar.GroupLeft += row => _cascade.AnchorMouseLeave(row);
+        Sidebar.GroupPressed += group => _cascade.AnchorRemoved(group); // a click folds it, a drag moves it: no list
         Sidebar.GroupClicked += group =>
         {
             _cascade.CloseAll(); // the rows below the heading move

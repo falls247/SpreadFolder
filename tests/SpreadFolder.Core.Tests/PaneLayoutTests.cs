@@ -526,4 +526,22 @@ public class PaneLayoutTests
 
         Assert.All(even.Arrange(), r => Assert.Equal(1.0 / 3, r.Width, 6));
     }
+
+    [Fact]
+    public void FolderPathsOf_ListsTheFolderTabsInReadingOrder_EachOnce()
+    {
+        // (C:\a\b | 最近の履歴) over (empty | (web page | c:\A\B again | D:\x))
+        static PaneNodeSetting Tab(string? kind, string? root, string? path = null) =>
+            new() { Tab = new OpenTabSetting { Kind = kind, Root = root, Path = path } };
+        static PaneNodeSetting Split(PaneNodeSetting first, PaneNodeSetting second) =>
+            new() { Split = PaneLayoutSettings.Columns, First = first, Second = second };
+        var layout = new PaneNodeSetting
+        {
+            Split = PaneLayoutSettings.Rows,
+            First = Split(Tab(AppSettings.TabFolder, @"C:\a", "b"), Tab(AppSettings.TabRecent, @"C:\r")),
+            Second = Split(PaneNodeSetting.EmptyLeaf(), Split(Tab(AppSettings.TabBrowser, null), Split(Tab(null, @"c:\A\B"), Tab(AppSettings.TabFolder, @"D:\x")))),
+        };
+
+        Assert.Equal([@"C:\a\b", @"D:\x"], PaneLayoutSettings.FolderPathsOf(layout));
+    }
 }

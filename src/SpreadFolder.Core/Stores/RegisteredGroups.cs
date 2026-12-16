@@ -94,6 +94,10 @@ public static class RegisteredGrouping
         return rows;
     }
 
+    /// <summary>The ids of the members of <paramref name="groupId"/>, in the entries' order (whether the group is collapsed or not).</summary>
+    public static IReadOnlyList<string> MembersOf(IReadOnlyList<GroupedEntry> entries, string groupId) =>
+        entries.Where(e => string.Equals(e.GroupId, groupId, StringComparison.Ordinal)).Select(e => e.Id).ToList();
+
     /// <summary>
     /// <paramref name="movedId"/> was dropped at <paramref name="insertIndex"/> of <paramref name="rows"/>
     /// (0…Count, counted with the row still in place). It goes into the group of the row above the drop
