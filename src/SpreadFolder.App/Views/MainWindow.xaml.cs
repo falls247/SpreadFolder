@@ -4464,18 +4464,28 @@ public partial class MainWindow : Window, IMainView, ICardHost
 
     private void NoteInput() => _lastInputAt = Environment.TickCount64;
 
-    bool IMainView.IsAutoRefreshBlocked =>
-        WindowState == WindowState.Minimized
-        || IsNameBusy
-        || IsAddressEditing // a list swapped under the edit box is the IME's way into a big layout (see MainWindow.xaml)
-        || IsSearchEditing // the same for the search box (typing on the list opens it often)
-        || _shownViews.Values.Any(v => v.ActiveList.IsMarqueeRunning)
-        || _cascade.IsOpen || _cascade.IsMenuOpen || _cascade.IsHoverPending
-        || _modalDepth > 0
-        || Mouse.LeftButton == MouseButtonState.Pressed
-        || Mouse.RightButton == MouseButtonState.Pressed
-        || Mouse.MiddleButton == MouseButtonState.Pressed
-        || Environment.TickCount64 - _lastInputAt < AutoRefreshQuietMs;
+    bool IMainView.IsAutoRefreshBlocked => AutoRefreshBlockReason() is not null;
+
+    string? IMainView.AutoRefreshBlockReason => AutoRefreshBlockReason();
+
+    bool IMainView.IsWindowActive => IsActive;
+
+    /// <summary>What on screen keeps the auto refresh waiting (a short word for app.log), null when nothing does.</summary>
+    private string? AutoRefreshBlockReason() =>
+        WindowState == WindowState.Minimized ? "minimized"
+        : IsNameBusy ? "name edit"
+        : IsAddressEditing ? "address edit" // a list swapped under the edit box is the IME's way into a big layout (see MainWindow.xaml)
+        : IsSearchEditing ? "search box" // the same for the search box (typing on the list opens it often)
+        : _shownViews.Values.Any(v => v.ActiveList.IsMarqueeRunning) ? "marquee"
+        : _cascade.IsOpen ? "cascade open"
+        : _cascade.IsMenuOpen ? "menu open"
+        : _cascade.IsHoverPending ? "hover pending"
+        : _modalDepth > 0 ? "dialog"
+        : Mouse.LeftButton == MouseButtonState.Pressed ? "left button"
+        : Mouse.RightButton == MouseButtonState.Pressed ? "right button"
+        : Mouse.MiddleButton == MouseButtonState.Pressed ? "middle button"
+        : Environment.TickCount64 - _lastInputAt < AutoRefreshQuietMs ? "input"
+        : null;
 
     public IReadOnlyList<string>? PickFiles()
     {
