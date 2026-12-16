@@ -269,7 +269,7 @@ public sealed partial class MainViewModel
                 .Select(id => Registered.FirstOrDefault(r => r.Id == id))
                 .OfType<SidebarItemViewModel>()
                 .Where(r => !r.IsDisabled)
-                .Select(r => new AnchorFolder(r.Name, r.Path))
+                .Select(r => new AnchorFolder(r.Name, r.Path, Color: r.Color))
                 .ToList();
         }
 
@@ -282,7 +282,7 @@ public sealed partial class MainViewModel
             }
 
             var folders = PaneLayoutSettings.FolderPathsOf(pane.Layout).Select(path => new AnchorFolder(PathTools.DisplayName(path), path)).ToList();
-            panes.Add(new AnchorFolder(pane.Name, string.Empty, new AnchorFolders(pane.Name, folders), () => _ = OpenRegisteredPaneAsync(row)));
+            panes.Add(new AnchorFolder(pane.Name, string.Empty, new AnchorFolders(pane.Name, folders), () => _ = OpenRegisteredPaneAsync(row), row.Color));
         }
 
         return panes;
