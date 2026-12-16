@@ -87,7 +87,7 @@
                                    RenderOptions.BitmapScalingMode="HighQuality" />
                             <!-- a 登録ペイン of a collapsed 登録グループ: the sidebar's pane glyph -->
                             <TextBlock x:Name="PaneGlyph" Text="&#xE8A9;" FontFamily="{StaticResource Font.Icons}" FontSize="14" HorizontalAlignment="Left"
-                                       VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}" Visibility="Collapsed" />
+                                       VerticalAlignment="Center" Style="{StaticResource Glyph.Pane}" Visibility="Collapsed" />
                         </Grid>
                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{DynamicResource Size.List.Font}" TextTrimming="CharacterEllipsis"
                                    TextWrapping="{DynamicResource List.NameWrapping}" LineHeight="{DynamicResource Size.List.NameLine}"

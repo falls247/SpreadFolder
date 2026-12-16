@@ -25,11 +25,12 @@ public sealed partial class EntryRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isKeySelected;
 
-    public EntryRowViewModel(FsEntry entry, NavLocation target, IconCache icons, ArchiveEntryRef? archive = null, Views.AnchorFolders? childFolders = null, Action? open = null)
+    public EntryRowViewModel(FsEntry entry, NavLocation target, IconCache icons, ArchiveEntryRef? archive = null, Views.AnchorFolders? childFolders = null, Action? open = null, string? color = null)
     {
         _icons = icons;
         ChildFolders = childFolders;
         OpenAction = open;
+        Color = color;
         Name = entry.Name;
         Path = entry.FullPath;
         IsFolder = entry.IsDirectory;
@@ -64,6 +65,12 @@ public sealed partial class EntryRowViewModel : ObservableObject
     /// (<see cref="ToItemRef"/>), dragged or given a menu; its click runs <see cref="OpenAction"/>.
     /// </summary>
     public bool IsPaneEntry => OpenAction is not null;
+
+    /// <summary>
+    /// The アイコンの色 of the sidebar row this row repeats (a key of FolderColors; null: the default): a 登録ペイン's glyph
+    /// (Glyph.Pane), or a 登録フォルダ's folder icon (<see cref="FolderIconTint"/>). Null for rows of the file system.
+    /// </summary>
+    public string? Color { get; }
 
     /// <summary>
     /// A zip archive of the file system whose contents its child list shows (setting ZIP の中身を一覧で表示,
@@ -139,7 +146,7 @@ public sealed partial class EntryRowViewModel : ObservableObject
                 }
             }
 
-            return _icon;
+            return FolderIconTint.Tint(_icon, Color); // cached per icon and color
         }
     }
 
@@ -270,7 +277,7 @@ public sealed partial class EntryListViewModel : ObservableObject
         {
             var f = folders[i];
             var entry = new FsEntry(f.Name, f.Path, true, false, 0, DateTime.MinValue, FileAttributes.Directory);
-            rows[i] = new EntryRowViewModel(entry, new NavLocation(TabKind.Folder, PathTools.NormalizeOrSelf(f.Path), string.Empty), _icons, childFolders: f.Children, open: f.Open);
+            rows[i] = new EntryRowViewModel(entry, new NavLocation(TabKind.Folder, PathTools.NormalizeOrSelf(f.Path), string.Empty), _icons, childFolders: f.Children, open: f.Open, color: f.Color);
         }
 
         FolderCount = rows.Length;

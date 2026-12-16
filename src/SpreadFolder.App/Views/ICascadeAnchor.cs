@@ -102,8 +102,9 @@ public sealed record AnchorFolders(string Title, IReadOnlyList<AnchorFolder> Ite
 /// One row of <see cref="AnchorFolders"/>: the name it shows and the folder. With <paramref name="Children"/> and
 /// <paramref name="Open"/> it stands for no folder but for a 登録ペイン (<paramref name="Path"/> is empty): resting on it lists
 /// <paramref name="Children"/> (the folders of its tabs), a click runs <paramref name="Open"/>; it has no menu, no drag.
+/// <paramref name="Color"/>: the アイコンの色 of its sidebar row (a key of FolderColors, null: the default), so that the row looks the same.
 /// </summary>
-public sealed record AnchorFolder(string Name, string Path, AnchorFolders? Children = null, Action? Open = null);
+public sealed record AnchorFolder(string Name, string Path, AnchorFolders? Children = null, Action? Open = null, string? Color = null);
 
 /// <summary>
 /// A folder or previewable file of the shown tab as a cascade anchor: what the details list passes

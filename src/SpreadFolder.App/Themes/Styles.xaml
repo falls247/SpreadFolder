@@ -802,4 +802,40 @@
     </Style>
 
     <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- The folder icon of a 登録グループ heading and of a ブックマーク folder, and the icon of a 登録ペイン row (the sidebar and the cascade of a collapsed 登録グループ): the color the user gave it (Color, a key of
+             FolderColors), else the place's default. DynamicResource, so a switch of the theme recolors it. -->
+        <Style x:Key="Glyph.GroupFolder" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Muted}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Color}" Value="red">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Red}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="orange">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Orange}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="yellow">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Yellow}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="green">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Green}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="teal">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Teal}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="blue">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Blue}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="purple">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Purple}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Color}" Value="gray">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Label.Gray}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- The icon of a 登録ペイン row (アイコンの色), the accent by default -->
+        <Style x:Key="Glyph.Pane" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Glyph.GroupFolder}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+        </Style>
 </ResourceDictionary>
