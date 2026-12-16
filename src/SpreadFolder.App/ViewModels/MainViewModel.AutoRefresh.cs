@@ -22,6 +22,15 @@ public sealed partial class MainViewModel
     /// <summary>A folder that fails is checked less and less often, at most this far apart (or the interval, if longer).</summary>
     private const long AutoRefreshMaxHoldMs = 300_000;
 
+    /// <summary>A due check that keeps waiting this long is written to app.log once, with what it waits for (diagnostics).</summary>
+    private const long AutoRefreshWaitLogMs = 30_000;
+
+    /// <summary>Beats further apart than this are written to app.log (the UI thread was busy, or the timer did not run).</summary>
+    private const long AutoRefreshLateBeatMs = 10_000;
+
+    /// <summary>The last beat (<c>Environment.TickCount64</c>); 0 while the timer is stopped.</summary>
+    private long _lastBeatAt;
+
     private DispatcherTimer? _autoRefreshTimer;
 
     /// <summary>The interval in milliseconds; 0 while the auto refresh is off.</summary>
@@ -40,6 +49,11 @@ public sealed partial class MainViewModel
         public long HoldUntil;
         public int Missing;
         public string? MissingPath;
+
+        /// <summary>Since when a due check waits (<c>Environment.TickCount64</c>); 0 while it does not.</summary>
+        public long WaitingSince;
+        public string? WaitReason;
+        public bool WaitLogged;
     }
 
     /// <summary>Weak: a closed pane takes its state with it.</summary>
@@ -61,6 +75,11 @@ public sealed partial class MainViewModel
 
         if (_autoRefreshMs > 0)
         {
+            if (!_autoRefreshTimer.IsEnabled)
+            {
+                _lastBeatAt = 0; // a stopped timer is no late beat
+            }
+
             _autoRefreshTimer.Start();
         }
         else
@@ -125,12 +144,27 @@ public sealed partial class MainViewModel
     /// (<see cref="IMainView.IsAutoRefreshBlocked"/>: a name's edit box, a marquee, the cascade or a
     /// menu, a dialog, a button held, input just now, the window minimized).
     /// </summary>
-    private bool CanAutoRefresh(bool force = false) =>
-        (force || _autoRefreshMs > 0) && !_fileOpBusy && !_cutCheckBusy && !FileDragOut.IsDragging && View is { IsAutoRefreshBlocked: false };
+    private bool CanAutoRefresh(bool force = false) => AutoRefreshBlockReason(force) is null;
+
+    /// <summary>Why <see cref="CanAutoRefresh"/> is false (a short word for app.log), null when it is true.</summary>
+    private string? AutoRefreshBlockReason(bool force) =>
+        !force && _autoRefreshMs <= 0 ? "off"
+        : _fileOpBusy ? "file operation"
+        : _cutCheckBusy ? "cut check"
+        : FileDragOut.IsDragging ? "drag-out"
+        : View is not { } view ? "no window"
+        : view.AutoRefreshBlockReason;
 
     /// <summary>One beat: every pane on screen is checked on its own (a pane waiting for its folder does not hold the others).</summary>
     private void AutoRefreshTick()
     {
+        long now = Environment.TickCount64;
+        if (_lastBeatAt > 0 && now - _lastBeatAt > AutoRefreshLateBeatMs)
+        {
+            AppLog.Info($"Auto refresh: beat late by {(now - _lastBeatAt) / 1000} s (UI thread busy?){ActiveNote()}");
+        }
+
+        _lastBeatAt = now;
         foreach (var pane in VisiblePanes)
         {
             _ = AutoRefreshPaneAsync(pane);
@@ -150,15 +184,21 @@ public sealed partial class MainViewModel
 
             if (!IsVisible(tab) || tab.AutoRefreshPath is not { } path)
             {
+                EndAutoRefreshWait(state, "not shown");
                 return;
             }
 
             long now = Environment.TickCount64;
             if ((!force && now - tab.LastListedAt < _autoRefreshMs)
-                || (PathTools.Comparer.Equals(path, state.FailPath) && now < state.HoldUntil)
-                || !CanAutoRefresh(force))
+                || (PathTools.Comparer.Equals(path, state.FailPath) && now < state.HoldUntil))
             {
-                return; // not due, held back after failures, or busy: the next beat decides again
+                return; // not due, or held back after failures: the next beat decides again
+            }
+
+            if (AutoRefreshBlockReason(force) is { } blocked)
+            {
+                NoteAutoRefreshWait(state, blocked, now);
+                return; // busy: the next beat decides again
             }
 
             int generation = tab.LoadGeneration;
@@ -177,6 +217,7 @@ public sealed partial class MainViewModel
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException)
             {
+                EndAutoRefreshWait(state, null); // it ran (and failed: HoldAutoRefresh writes that)
                 state.Missing = 0;
                 HoldAutoRefresh(state, path, ex is OperationCanceledException ? "timeout" : ex.GetType().Name);
                 return;
@@ -189,11 +230,19 @@ public sealed partial class MainViewModel
             }
 
             // Checked again after the await: the user may have moved, reloaded or started something.
-            if (!CanAutoRefresh(force) || !IsVisible(tab) || tab.LoadGeneration != generation
-                || !PathTools.Comparer.Equals(tab.AutoRefreshPath, path) || _services.Listings.Filter != filter)
+            string? dropped = AutoRefreshBlockReason(force)
+                ?? (!IsVisible(tab) ? "hidden during check"
+                : tab.LoadGeneration != generation ? "reloaded during check"
+                : !PathTools.Comparer.Equals(tab.AutoRefreshPath, path) ? "moved during check"
+                : _services.Listings.Filter != filter ? "filter changed during check"
+                : null);
+            if (dropped is not null)
             {
+                NoteAutoRefreshWait(state, dropped, Environment.TickCount64); // the listing is dropped; the next beat checks again
                 return;
             }
+
+            EndAutoRefreshWait(state, null);
 
             switch (fresh.Status)
             {
@@ -249,6 +298,47 @@ public sealed partial class MainViewModel
             AppLog.Warn("Auto refresh failed", ex);
         }
     }
+
+    /// <summary>
+    /// Diagnostics: a due check could not run (or its result was dropped). The first wait of
+    /// <see cref="AutoRefreshWaitLogMs"/> or more is written once, with its reason and whether
+    /// the window was active; <see cref="EndAutoRefreshWait"/> writes how long it took in the end.
+    /// </summary>
+    private void NoteAutoRefreshWait(AutoRefreshState state, string reason, long now)
+    {
+        if (state.WaitingSince == 0)
+        {
+            state.WaitingSince = now;
+        }
+
+        state.WaitReason = reason;
+        if (!state.WaitLogged && now - state.WaitingSince >= AutoRefreshWaitLogMs)
+        {
+            state.WaitLogged = true;
+            AppLog.Info($"Auto refresh: waiting {(now - state.WaitingSince) / 1000} s ({reason}){ActiveNote()}"); // no path in the log
+        }
+    }
+
+    /// <param name="outcome">Null: the check ran; else why the wait ended without one.</param>
+    private void EndAutoRefreshWait(AutoRefreshState state, string? outcome)
+    {
+        if (state.WaitingSince == 0)
+        {
+            return;
+        }
+
+        if (state.WaitLogged)
+        {
+            long waited = (Environment.TickCount64 - state.WaitingSince) / 1000;
+            AppLog.Info($"Auto refresh: {(outcome is null ? "ran" : $"stopped waiting ({outcome})")} after {waited} s (last wait: {state.WaitReason}){ActiveNote()}");
+        }
+
+        state.WaitingSince = 0;
+        state.WaitReason = null;
+        state.WaitLogged = false;
+    }
+
+    private string ActiveNote() => View is { } view ? (view.IsWindowActive ? "; window active" : "; window inactive") : "";
 
     /// <summary>A UNC path or a path on a network drive (the drive type is read from the root only: no network I/O).</summary>
     private static bool IsOnNetwork(string path)

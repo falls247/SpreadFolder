@@ -33,6 +33,7 @@ SpreadFolder をビルド・テスト・起動し、配布用の exe を作る�
 | [7.14 エクスプローラーのメニューが時間切れになる](#714-エクスプローラーのメニューが時間切れになる) | `Shell menu timed out in …` の段階の読み方、拡張機能の切り分け（ShellExView） |
 | [7.15 画面構成の変化のあと、前面に出ない](#715-画面構成の変化のあと前面に出ない) | `app.log` の `display:` の行の読み方、再現のしかた（Win + P、解像度・拡大率、HDMI の抜き差し） |
 | [7.16 デスクトップ全体でクリックが効かなくなる](#716-デスクトップ全体でクリックが効かなくなる) | 入力の見張りの記録（`input:`）、他社の DLL・スレッド・ランタイムの記録、再発時に取るもの |
+| [7.17 フォルダが自動更新されない](#717-フォルダが自動更新されない) | `app.log` の `Auto refresh:` の行（待っている理由・ウィンドウがアクティブか）の読み方 |
 
 ## 1. 必要なもの
 
@@ -416,3 +417,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\analyze-log.ps1 -LogDi
   2. `%LOCALAPPDATA%\SpreadFolder\logs\app.log`（`--data-dir` のときはその下）。`runtime:`・`modules:`・`memory detail:`・`input:` の行が要ります。`modules:` には PC に入っている他社製品の DLL のパスが出るので、外へ渡すときは確認します。
   3. 同じ操作を自己完結版で試した結果。
 - **当面の回避**：その PC では自己完結版を使います。
+
+### 7.17 フォルダが自動更新されない
+
+- **症状**（2026-12-16 の報告）：ほかのアプリを操作していて SpreadFolder のウィンドウがアクティブでないと、表示中のタブのフォルダが自動更新されない。開発機の検証（メモ帳を前面、2 分割、ポインターをカードの上に置く、利用者の `settings.json`）では再現しなかったため、まず記録で理由を確かめる。
+- **記録**：自動更新はペインごとに、間隔を過ぎても次の理由で 30 秒以上待ったら 1 回だけ書きます（パスは書きません）。再び動いたら、待った時間を書きます。
+
+  ```
+  INFO Auto refresh: waiting 30 s (search box); window inactive
+  INFO Auto refresh: ran after 95 s (last wait: search box); window active
+  INFO Auto refresh: stopped waiting (not shown) after 40 s (last wait: cascade open); window inactive
+  INFO Auto refresh: beat late by 12 s (UI thread busy?); window inactive
+  ```
+
+- **読み方**：
+  - 括弧の中が待っている理由。`minimized`（最小化）、`name edit`（名前の入力欄）、`address edit`（アドレス欄の入力中）、`search box`（検索欄が開いている）、`marquee`（ドラッグでの範囲選択）、`cascade open` / `menu open` / `hover pending`（一覧・プレビュー・メニューが開いている・ホバーの待ち中）、`dialog`、`left button` / `right button` / `middle button`（ボタンを押していると WPF が見ている）、`input`（入力の直後 0.8 秒）、`file operation`、`cut check`、`drag-out`。
+  - `… during check`（`hidden during check`・`reloaded during check`・`moved during check`・`filter changed during check`）：列挙はできたが、その間に表示・読み込み・場所・表示する項目が変わったので結果を捨てた。
+  - `window inactive` / `window active`：その時のウィンドウの状態。報告の症状なら `window inactive` の行にその理由が出る。
+  - `beat late by N s`：1 秒ごとのタイマーが 10 秒より長く動かなかった（UI スレッドが忙しい・止まっていた）。
+  - 行が 1 つもない：待たずに列挙している（失敗なら `Auto refresh: the folder did not answer` の行）。そのときは画面への反映か、フォルダの変化が一覧の比較（`ListingChanges.SameEntry`：パス・名前・種類・更新日時・サイズ）に出ていないかを疑う。
+

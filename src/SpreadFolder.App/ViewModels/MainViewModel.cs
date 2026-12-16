@@ -112,6 +112,12 @@ public interface IMainView
 
     /// <summary>Something on screen that a replaced item list would break is under way (see MainWindow): the auto refresh waits.</summary>
     bool IsAutoRefreshBlocked { get; }
+
+    /// <summary>Why <see cref="IsAutoRefreshBlocked"/> holds (a short word for app.log), null when it does not.</summary>
+    string? AutoRefreshBlockReason { get; }
+
+    /// <summary>The window is the active one (app.log of the auto refresh: waits while another app is in front are told apart).</summary>
+    bool IsWindowActive { get; }
 }
 
 public enum NavMode
