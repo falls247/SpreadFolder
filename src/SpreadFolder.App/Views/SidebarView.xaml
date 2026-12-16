@@ -274,6 +274,7 @@
             <Border x:Name="Row" Height="{DynamicResource Size.Sidebar.Row}" CornerRadius="6" Padding="6,0,6,0" Background="Transparent" Cursor="Hand"
                     ToolTip="クリックで開く / 折りたたむ（ドラッグで並べ替え、右クリックでグループのメニュー）" ToolTipService.InitialShowDelay="900" ToolTipService.Placement="Mouse"
                     AutomationProperties.Name="{Binding Name}"
+                    MouseEnter="OnGroupEnter" MouseLeave="OnGroupLeave"
                     MouseLeftButtonDown="OnGroupLeftDown" MouseMove="OnGroupMove" MouseLeftButtonUp="OnGroupLeftUp" MouseRightButtonUp="OnGroupRightUp"
                     LostMouseCapture="OnGroupLostCapture">
                 <DockPanel>
@@ -291,6 +292,10 @@
                 <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Row" Property="Background" Value="{DynamicResource Brush.Surface3}" />
                 </Trigger>
+                <!-- a collapsed group's list of folders is showing beside it -->
+                <DataTrigger Binding="{Binding IsHoverHeld}" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource Brush.Surface3}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsExpanded}" Value="False">
                     <Setter TargetName="Chevron" Property="RenderTransform">
                         <Setter.Value>

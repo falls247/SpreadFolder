@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using SpreadFolder.Core.Paths;
 using SpreadFolder.Core.Stores;
+using SpreadFolder.Views;
 
 namespace SpreadFolder.ViewModels;
 
@@ -254,6 +256,39 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
+    /// What the cascade of a collapsed group's heading lists (<see cref="SidebarGroupViewModel.FoldersSource"/>), in the
+    /// section's order: its 登録フォルダ that can be opened (not missing, not responding), or its 登録ペイン, each listing
+    /// the folders of its folder tabs (a click opens the pane group). Read from memory: no disk access.
+    /// </summary>
+    private IReadOnlyList<AnchorFolder> FoldersOfGroup(SidebarGroupViewModel group)
+    {
+        var members = RegisteredGrouping.MembersOf(GroupStore(group.Section).GroupedEntries, group.Id);
+        if (group.Section == RegisteredSectionKind.Folders)
+        {
+            return members
+                .Select(id => Registered.FirstOrDefault(r => r.Id == id))
+                .OfType<SidebarItemViewModel>()
+                .Where(r => !r.IsDisabled)
+                .Select(r => new AnchorFolder(r.Name, r.Path))
+                .ToList();
+        }
+
+        var panes = new List<AnchorFolder>();
+        foreach (string id in members)
+        {
+            if (PanesStore.Find(id) is not { } pane || RegisteredPanes.FirstOrDefault(r => r.Id == id) is not { } row)
+            {
+                continue;
+            }
+
+            var folders = PaneLayoutSettings.FolderPathsOf(pane.Layout).Select(path => new AnchorFolder(PathTools.DisplayName(path), path)).ToList();
+            panes.Add(new AnchorFolder(pane.Name, string.Empty, new AnchorFolders(pane.Name, folders), () => _ = OpenRegisteredPaneAsync(row)));
+        }
+
+        return panes;
+    }
+
+    /// <summary>
     /// Brings <paramref name="rows"/> in line with <see cref="RegisteredGrouping.Arrange"/> of the store with
     /// as few changes as possible: the rows that stay keep their elements (an open cascade is anchored to
     /// one), the headings keep their view models.
@@ -278,7 +313,10 @@ public sealed partial class MainViewModel
         {
             if (!headings.TryGetValue(group.Id, out var heading))
             {
-                heading = new SidebarGroupViewModel(kind, group.Id);
+                heading = new SidebarGroupViewModel(kind, group.Id)
+                {
+                    FoldersSource = kind == RegisteredSectionKind.Files ? null : FoldersOfGroup,
+                };
                 headings[group.Id] = heading;
             }
 

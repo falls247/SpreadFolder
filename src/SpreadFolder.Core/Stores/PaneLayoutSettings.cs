@@ -251,6 +251,31 @@ public static class PaneLayoutSettings
         }
     }
 
+    /// <summary>
+    /// The folders of the folder tabs of a registered pane (leaves <c>tab</c> whose kind is not 最近の履歴, よく使う項目 or a
+    /// web page, with a root), in reading order, each once (compared ignoring case). What the list of a collapsed
+    /// 登録グループ of 登録ペイン shows for its member.
+    /// </summary>
+    public static IReadOnlyList<string> FolderPathsOf(PaneNodeSetting layout)
+    {
+        var paths = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var leaf in LeavesOf(layout))
+        {
+            if (leaf.Tab is { Root: { Length: > 0 } root } tab
+                && tab.Kind is not (AppSettings.TabRecent or AppSettings.TabFrequent or AppSettings.TabBrowser))
+            {
+                string path = PathTools.Combine(root, tab.Path ?? string.Empty);
+                if (seen.Add(path))
+                {
+                    paths.Add(path);
+                }
+            }
+        }
+
+        return paths;
+    }
+
     /// <summary>The leaves of a tree of the right shape, in reading order.</summary>
     internal static List<PaneNodeSetting> LeavesOf(PaneNodeSetting node)
     {
