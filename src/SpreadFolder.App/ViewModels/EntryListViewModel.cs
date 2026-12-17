@@ -18,6 +18,7 @@ public sealed partial class EntryRowViewModel : ObservableObject
     private bool _iconRequested;
     private string? _toolTip;
     private bool? _isPreviewable;
+    private readonly ImageSource? _fixedImage;
 
     [ObservableProperty]
     private bool _isActive;
@@ -25,12 +26,15 @@ public sealed partial class EntryRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isKeySelected;
 
-    public EntryRowViewModel(FsEntry entry, NavLocation target, IconCache icons, ArchiveEntryRef? archive = null, Views.AnchorFolders? childFolders = null, Action? open = null, string? color = null)
+    public EntryRowViewModel(FsEntry entry, NavLocation target, IconCache icons, ArchiveEntryRef? archive = null, Views.AnchorFolder? fixedRow = null)
     {
         _icons = icons;
-        ChildFolders = childFolders;
-        OpenAction = open;
-        Color = color;
+        ChildFolders = fixedRow?.Children;
+        OpenAction = fixedRow?.Open;
+        Color = fixedRow?.Color;
+        Kind = fixedRow?.Kind ?? Views.AnchorRowKind.Folder;
+        Glyph = fixedRow?.Glyph;
+        _fixedImage = fixedRow?.Image;
         Name = entry.Name;
         Path = entry.FullPath;
         IsFolder = entry.IsDirectory;
@@ -52,19 +56,26 @@ public sealed partial class EntryRowViewModel : ObservableObject
     public bool IsInArchive => Archive is not null;
 
     /// <summary>
-    /// The fixed folders the child list of this row shows: a 登録ペイン of a collapsed 登録グループ (<see cref="IsPaneEntry"/>);
-    /// null for a row of the file system.
+    /// The fixed rows the child list of this row shows (a 登録グループ, a 登録ペイン, a ブックマーク folder of a collapsed
+    /// section or group, <see cref="IsVirtual"/>); null for a row of the file system.
     /// </summary>
     public Views.AnchorFolders? ChildFolders { get; }
 
-    /// <summary>What a click on a <see cref="IsPaneEntry"/> row does (opens the 登録ペイン).</summary>
+    /// <summary>What a click on a <see cref="IsVirtual"/> row does (opens the 登録ペイン, the page); null: nothing.</summary>
     public Action? OpenAction { get; }
 
+    /// <summary>What the row stands for (<see cref="Views.AnchorRowKind"/>): which icon it shows. A row of the file system is a folder.</summary>
+    public Views.AnchorRowKind Kind { get; }
+
+    /// <summary>The glyph a drive row shows instead of an icon (as the sidebar's PC); null for anything else.</summary>
+    public string? Glyph { get; }
+
     /// <summary>
-    /// The row stands for a 登録ペイン, not for a file or folder: <see cref="Path"/> is empty, it is never made an item
-    /// (<see cref="ToItemRef"/>), dragged or given a menu; its click runs <see cref="OpenAction"/>.
+    /// The row stands for no file or folder but for a 登録グループ, a 登録ペイン, a ブックマーク folder or page: <see cref="Path"/>
+    /// is empty, it is never made an item (<see cref="ToItemRef"/>), dragged, previewed or given a menu; its click runs
+    /// <see cref="OpenAction"/>.
     /// </summary>
-    public bool IsPaneEntry => OpenAction is not null;
+    public bool IsVirtual => Kind is not (Views.AnchorRowKind.Folder or Views.AnchorRowKind.Drive);
 
     /// <summary>
     /// The アイコンの色 of the sidebar row this row repeats (a key of FolderColors; null: the default): a 登録ペイン's glyph
@@ -120,10 +131,10 @@ public sealed partial class EntryRowViewModel : ObservableObject
     /// An image, Office file, text file, or a file Windows draws a thumbnail of: resting on the row
     /// shows a preview beside the list. Decided on first use (the shell is asked once per extension).
     /// </summary>
-    public bool IsPreviewable => ArchiveFolder is null && (_isPreviewable ??= !IsFolder && ShellPreviewSupport.IsPreviewable(Name));
+    public bool IsPreviewable => ArchiveFolder is null && (_isPreviewable ??= !IsFolder && !IsVirtual && ShellPreviewSupport.IsPreviewable(Name));
 
     /// <summary>How the preview is made (<see cref="PreviewKind.None"/> = the shell's thumbnail).</summary>
-    public PreviewKind PreviewKind => IsFolder ? PreviewKind.None : PreviewKinds.KindOf(Name);
+    public PreviewKind PreviewKind => IsFolder || IsVirtual ? PreviewKind.None : PreviewKinds.KindOf(Name);
 
     /// <summary>Location of this row inside the app (folder rows navigate here).</summary>
     public NavLocation Target { get; }
@@ -133,7 +144,12 @@ public sealed partial class EntryRowViewModel : ObservableObject
     {
         get
         {
-            if (!_iconRequested && !IsPaneEntry) // a 登録ペイン row draws a glyph instead
+            if (IsVirtual || Kind == Views.AnchorRowKind.Drive)
+            {
+                return _fixedImage; // a glyph instead (a ブックマーク: its site's icon, when known)
+            }
+
+            if (!_iconRequested)
             {
                 _iconRequested = true;
                 if (IsInArchive && !IsFolder ? _icons.TryGetGeneric(Name, out var cached) : _icons.TryGet(Path, IsFolder, out cached))
@@ -150,9 +166,15 @@ public sealed partial class EntryRowViewModel : ObservableObject
         }
     }
 
-    public string ToolTipText => _toolTip ??= IsPaneEntry
-        ? $"{Name}\nクリックでペイングループを開く"
-        : IsFolder
+    public string ToolTipText => _toolTip ??= Kind switch
+    {
+        Views.AnchorRowKind.Pane => $"{Name}\nクリックでペイングループを開く",
+        Views.AnchorRowKind.Bookmark => $"{Name}\nクリックで Web ページを開く",
+        Views.AnchorRowKind.Group or Views.AnchorRowKind.BookmarkFolder => Name,
+        _ => FileToolTip(),
+    };
+
+    private string FileToolTip() => IsFolder
         ? (IsInArchive ? Name : $"{Name}\nクリックでこのフォルダに移動")
         : $"{Name}\n{Formatting.FileSize(Length)} · {Formatting.DateTimeText(new DateTimeOffset(DateTime.SpecifyKind(ModifiedUtc, DateTimeKind.Utc)))}\n{(IsInArchive ? "クリックでコピーを開く（読み取り専用）" : "クリックで開く")}";
 
@@ -252,7 +274,7 @@ public sealed partial class EntryListViewModel : ObservableObject
     public bool ShowFileCount => CountsKnown && (FileCount > 0 || FolderCount == 0);
 
     public string ToolTipText => Folders is { } folders
-        ? $"登録グループ「{folders.Title}」"
+        ? folders.Title
         : Archive is { } archive
         ? $"{archive.DisplayPath}\nクリックで {System.IO.Path.GetFileName(archive.ArchivePath)} を開く"
         : $"{Path}\nクリックでこのフォルダに移動";
@@ -266,8 +288,9 @@ public sealed partial class EntryListViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Shows <see cref="Folders"/>: each row is a folder opening as the root of a folder tab, or a 登録ペイン
-    /// (<see cref="EntryRowViewModel.IsPaneEntry"/>) whose child list is its folders. No disk access.
+    /// Shows <see cref="Folders"/>: each row is a folder (or drive) opening as the root of a folder tab, or a row standing
+    /// for no folder (<see cref="EntryRowViewModel.IsVirtual"/>: a 登録グループ, a 登録ペイン, a ブックマーク folder, whose child
+    /// list is its own fixed rows, or a ブックマーク page). No disk access.
     /// </summary>
     public void ApplyFolders()
     {
@@ -276,20 +299,22 @@ public sealed partial class EntryListViewModel : ObservableObject
         for (int i = 0; i < rows.Length; i++)
         {
             var f = folders[i];
-            var entry = new FsEntry(f.Name, f.Path, true, false, 0, DateTime.MinValue, FileAttributes.Directory);
-            rows[i] = new EntryRowViewModel(entry, new NavLocation(TabKind.Folder, PathTools.NormalizeOrSelf(f.Path), string.Empty), _icons, childFolders: f.Children, open: f.Open, color: f.Color);
+            bool isFolder = f.Kind is Views.AnchorRowKind.Folder or Views.AnchorRowKind.Drive;
+            var entry = new FsEntry(f.Name, f.Path, isFolder, false, 0, DateTime.MinValue, isFolder ? FileAttributes.Directory : FileAttributes.Normal);
+            rows[i] = new EntryRowViewModel(entry, new NavLocation(TabKind.Folder, PathTools.NormalizeOrSelf(f.Path), string.Empty), _icons, fixedRow: f);
         }
 
-        FolderCount = rows.Length;
-        FileCount = 0;
+        int folderCount = rows.Count(r => r.OpensAsFolder);
+        FolderCount = folderCount;
+        FileCount = rows.Length - folderCount;
         CountsKnown = rows.Length > 0;
-        HeaderCounts = $"フォルダ {rows.Length:N0}";
+        HeaderCounts = FileCount == 0 ? $"フォルダ {rows.Length:N0}" : $"{rows.Length:N0} 件";
         OnPropertyChanged(nameof(ShowFolderCount));
         OnPropertyChanged(nameof(ShowFileCount));
         Rows = rows;
         if (rows.Length == 0)
         {
-            StatusText = "フォルダはありません";
+            StatusText = "項目はありません";
             State = ListState.Empty;
         }
         else

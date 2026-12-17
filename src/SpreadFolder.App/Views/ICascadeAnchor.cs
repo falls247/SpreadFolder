@@ -13,7 +13,8 @@ namespace SpreadFolder.Views;
 /// drive) is one, a folder row of the details list (<see cref="CardAnchor"/>) another, a crumb of the
 /// address bar (<see cref="BreadcrumbItem"/>, its list under it) a third, the header of a tab that is
 /// not shown (<see cref="TabLayoutViewModel"/>, its list under it) a fourth, the heading of a collapsed
-/// 登録グループ (<see cref="SidebarGroupViewModel"/>, the folders of its members: <see cref="Folders"/>) a fifth; the element
+/// 登録グループ (<see cref="SidebarGroupViewModel"/>, the folders of its members: <see cref="Folders"/>) a fifth, the header of a
+/// collapsed section of the sidebar (<see cref="SidebarSectionViewModel"/>, its rows: <see cref="Folders"/>) a sixth; the element
 /// itself is passed separately, so one item can be shown by any view.
 /// </summary>
 public interface ICascadeAnchor
@@ -35,8 +36,9 @@ public interface ICascadeAnchor
 
     /// <summary>
     /// When not null, the first list shows these folders instead of the entries of <see cref="Path"/>
-    /// (a collapsed 登録グループ of the sidebar: the folders of its members). Each row opens as the root of a folder
-    /// tab; its child lists are those of any folder. The list's header opens nothing. Read once when the list opens.
+    /// (a collapsed 登録グループ of the sidebar: the folders of its members; a collapsed section: its rows). Each folder row
+    /// opens as the root of a folder tab; its child lists are those of any folder. The list's header opens nothing. Read once
+    /// when the list opens.
     /// </summary>
     AnchorFolders? Folders => null;
 
@@ -99,12 +101,45 @@ public sealed record AnchorFile(EntryRowViewModel Row, CardViewModel Card);
 public sealed record AnchorFolders(string Title, IReadOnlyList<AnchorFolder> Items);
 
 /// <summary>
-/// One row of <see cref="AnchorFolders"/>: the name it shows and the folder. With <paramref name="Children"/> and
-/// <paramref name="Open"/> it stands for no folder but for a 登録ペイン (<paramref name="Path"/> is empty): resting on it lists
-/// <paramref name="Children"/> (the folders of its tabs), a click runs <paramref name="Open"/>; it has no menu, no drag.
-/// <paramref name="Color"/>: the アイコンの色 of its sidebar row (a key of FolderColors, null: the default), so that the row looks the same.
+/// One row of <see cref="AnchorFolders"/>: the name it shows and the folder. A row whose <paramref name="Kind"/> is not
+/// <see cref="AnchorRowKind.Folder"/> or <see cref="AnchorRowKind.Drive"/> stands for no folder (<paramref name="Path"/> is empty:
+/// <see cref="EntryRowViewModel.IsVirtual"/>): resting on it lists <paramref name="Children"/> (a 登録グループ's members, a
+/// 登録ペイン's folders, a ブックマーク folder's entries), a click runs <paramref name="Open"/> (opens the 登録ペイン or the
+/// page; nothing when null); it has no menu, no drag.
+/// <paramref name="Color"/>: the アイコンの色 of its sidebar row (a key of FolderColors, null: the default), <paramref name="Glyph"/>
+/// a drive's glyph and <paramref name="Image"/> a ブックマーク's site icon, so that the row looks as in the sidebar.
 /// </summary>
-public sealed record AnchorFolder(string Name, string Path, AnchorFolders? Children = null, Action? Open = null, string? Color = null);
+public sealed record AnchorFolder(
+    string Name,
+    string Path,
+    AnchorFolders? Children = null,
+    Action? Open = null,
+    string? Color = null,
+    AnchorRowKind Kind = AnchorRowKind.Folder,
+    string? Glyph = null,
+    System.Windows.Media.ImageSource? Image = null);
+
+/// <summary>What an <see cref="AnchorFolder"/> stands for, and so which icon its row shows (the sidebar's).</summary>
+public enum AnchorRowKind
+{
+    /// <summary>A folder (a 登録フォルダ, a folder of a 登録ペイン): the shell's icon, in its アイコンの色.</summary>
+    Folder,
+
+    /// <summary>A drive of PC: a folder, drawn with the sidebar's glyph for its kind.</summary>
+    Drive,
+
+    /// <summary>A 登録グループ: its folder glyph in its color; lists its members.</summary>
+    Group,
+
+    /// <summary>A 登録ペイン: the pane glyph; lists the folders of its tabs, a click opens it.</summary>
+    Pane,
+
+    /// <summary>A folder of ブックマーク: its folder glyph; lists its entries.</summary>
+    BookmarkFolder,
+
+    /// <summary>A ブックマーク: the site's icon (the globe while not known); a click opens the page.</summary>
+    Bookmark,
+}
 
 /// <summary>
 /// A folder or previewable file of the shown tab as a cascade anchor: what the details list passes

@@ -1002,7 +1002,7 @@ public sealed class CascadeController
         level.List.RowClicked += (_, row) => OnRowClicked(row);
         level.List.RowContextMenu += (_, row, element) =>
         {
-            if (!row.IsInArchive && !row.IsPaneEntry)
+            if (!row.IsInArchive && !row.IsVirtual)
             {
                 ShowMenu(ItemOf(row), element);
             }
@@ -1010,7 +1010,7 @@ public sealed class CascadeController
         level.List.RowExplorerRequested += (_, row) => OnRowExplorer(row);
         level.List.RowDragRequested += (_, row) =>
         {
-            if (!row.IsInArchive && !row.IsPaneEntry)
+            if (!row.IsInArchive && !row.IsVirtual)
             {
                 DragOut(row, ItemOf(row), "row");
             }
@@ -1258,11 +1258,16 @@ public sealed class CascadeController
     {
         if (row.OpenAction is { } open)
         {
-            // A 登録ペイン of a collapsed 登録グループ: opens its pane group, as a click on its sidebar row.
+            // A 登録ペイン or a ブックマーク of a collapsed section or 登録グループ: opens it, as a click on its sidebar row.
             ActivateWindow();
             CloseAll();
             open();
             return;
+        }
+
+        if (row.IsVirtual)
+        {
+            return; // a 登録グループ or a ブックマーク folder: resting on it lists its rows, nothing to open
         }
 
         if (row.IsInArchive)
@@ -1292,7 +1297,7 @@ public sealed class CascadeController
     /// <summary>Right button held + left click on a row, then released: the row is shown in Explorer.</summary>
     private void OnRowExplorer(EntryRowViewModel row)
     {
-        if (row.IsPaneEntry)
+        if (row.IsVirtual)
         {
             return; // no folder of its own
         }
@@ -1443,7 +1448,7 @@ public sealed class CascadeController
 
         if (item.Folders is { } folders)
         {
-            // A collapsed 登録グループ: the folders of its members, each the root of a folder tab (the location is a placeholder).
+            // A collapsed 登録グループ or section: its rows, each folder the root of a folder tab (the location is a placeholder).
             OpenFlyout(0, string.Empty, new NavLocation(TabKind.Folder, string.Empty, string.Empty), hover, anchorRect, preferLeft: false, parentRow: null, below: item.OpensBelow, folders: folders);
             item.IsHoverHeld = true;
             return;

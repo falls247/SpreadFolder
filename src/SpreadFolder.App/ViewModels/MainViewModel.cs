@@ -15,6 +15,8 @@ using SpreadFolder.Core.Transfer;
 using SpreadFolder.Services;
 using SpreadFolder.Shell;
 using DetailsColumnRules = SpreadFolder.Core.Layout.DetailsColumns;
+using AnchorFolder = SpreadFolder.Views.AnchorFolder;
+using AnchorRowKind = SpreadFolder.Views.AnchorRowKind;
 
 namespace SpreadFolder.ViewModels;
 
@@ -274,11 +276,12 @@ public sealed partial class MainViewModel : ObservableObject
         _detailsExtraColumns = DetailsPropertyColumns.NormalizeShown(settings.DetailsExtraColumns);
         QuickSection = NewSection(SidebarSections.Quick, "クイック アクセス", settings);
         FilesSection = NewSection(SidebarSections.Files, "登録ファイル", settings);
-        RegisteredSection = NewSection(SidebarSections.Registered, "登録フォルダ", settings);
-        PanesSection = NewSection(SidebarSections.Panes, "登録ペイン", settings);
-        BookmarksSection = NewSection(SidebarSections.Bookmarks, "ブックマーク", settings);
+        // folded, these four list their rows in a cascade beside the header (SidebarSectionViewModel as ICascadeAnchor)
+        RegisteredSection = NewSection(SidebarSections.Registered, "登録フォルダ", settings, () => RowsOfSection(RegisteredSectionKind.Folders));
+        PanesSection = NewSection(SidebarSections.Panes, "登録ペイン", settings, () => RowsOfSection(RegisteredSectionKind.Panes));
+        BookmarksSection = NewSection(SidebarSections.Bookmarks, "ブックマーク", settings, BookmarkAnchorRows);
         _services.Favicons.Ready += OnFaviconReady;
-        PcSection = NewSection(SidebarSections.Pc, "PC", settings);
+        PcSection = NewSection(SidebarSections.Pc, "PC", settings, PcAnchorRows);
         DriveList = new DriveListViewModel(services.Icons);
 
         RecentTab = new TabLayoutViewModel(new PaneViewModel(services, TabKind.Recent));
@@ -2079,8 +2082,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---- sidebar: sections and the whole column -----------------------------------------------
 
-    private SidebarSectionViewModel NewSection(string id, string title, AppSettings settings) =>
-        new(id, title, !settings.IsSectionCollapsed(id), OnSectionChanged);
+    private SidebarSectionViewModel NewSection(string id, string title, AppSettings settings, Func<IReadOnlyList<AnchorFolder>>? rows = null) =>
+        new(id, title, !settings.IsSectionCollapsed(id), OnSectionChanged) { RowsSource = rows };
+
+    /// <summary>
+    /// What the cascade of the folded PC header lists: the rows of the section that can be opened (cloud folders, drives,
+    /// ネットワーク, ごみ箱), with the sidebar's glyphs.
+    /// </summary>
+    private IReadOnlyList<AnchorFolder> PcAnchorRows() => DriveList.Drives
+        .Where(d => !d.IsDisabled)
+        .Select(d => new AnchorFolder(d.Name, d.Path, Kind: d.Glyph is null ? AnchorRowKind.Folder : AnchorRowKind.Drive, Glyph: d.Glyph))
+        .ToList();
 
     /// <summary>
     /// A section was folded or unfolded: the rows below it move, so a list that hangs beside a row

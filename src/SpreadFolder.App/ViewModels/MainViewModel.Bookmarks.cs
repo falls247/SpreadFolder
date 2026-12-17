@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
 using SpreadFolder.Core.Paths;
 using SpreadFolder.Core.Stores;
+using SpreadFolder.Views;
 
 namespace SpreadFolder.ViewModels;
 
@@ -98,6 +99,22 @@ public sealed partial class MainViewModel
         {
             _ = Task.Run(() => _services.Favicons.Store(url, png)); // decoding and the file off the UI thread
         }
+    }
+
+    /// <summary>
+    /// What the cascade of the folded ブックマーク header lists (<see cref="SidebarSectionViewModel.RowsSource"/>): the entries
+    /// of the top level in the section's order, each folder listing its own (collapsed or not); a click on a page opens it in
+    /// a browser tab. A site's icon is shown when it is known already (none is fetched for the list).
+    /// </summary>
+    private IReadOnlyList<AnchorFolder> BookmarkAnchorRows()
+    {
+        var byParent = BookmarksStore.Entries.ToLookup(e => e.ParentId ?? string.Empty, StringComparer.Ordinal);
+        IReadOnlyList<AnchorFolder> RowsIn(string parentId) => byParent[parentId]
+            .Select(e => e.IsFolder
+                ? new AnchorFolder(e.Name, string.Empty, new AnchorFolders(e.Name, RowsIn(e.Id)), Color: e.Color, Kind: AnchorRowKind.BookmarkFolder)
+                : new AnchorFolder(e.Name, string.Empty, Open: () => _ = OpenBrowserTabAsync(e.Url!), Kind: AnchorRowKind.Bookmark, Image: _services.Favicons.Get(e.Url)))
+            .ToList();
+        return RowsIn(string.Empty);
     }
 
     /// <summary>A click on a ブックマーク row: its page in a browser tab.</summary>
