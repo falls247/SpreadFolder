@@ -266,6 +266,11 @@ public partial class MainWindow : Window, IMainView, ICardHost
         Sidebar.GroupMoved += (row, group, position) => _cascade.AnchorMouseMove(row, row, group, position);
         Sidebar.GroupLeft += row => _cascade.AnchorMouseLeave(row);
         Sidebar.GroupPressed += group => _cascade.AnchorRemoved(group); // a click folds it, a drag moves it: no list
+        // A folded section's header (登録フォルダ, 登録ペイン, ブックマーク, PC) is an anchor too: resting on it lists its rows (SidebarSectionViewModel as ICascadeAnchor).
+        Sidebar.SectionEntered += (header, placement, section) => _cascade.AnchorMouseEnter(header, placement, section);
+        Sidebar.SectionMoved += (header, placement, section, position) => _cascade.AnchorMouseMove(header, placement, section, position);
+        Sidebar.SectionLeft += header => _cascade.AnchorMouseLeave(header);
+        Sidebar.SectionPressed += section => _cascade.AnchorRemoved(section); // a click unfolds it, a right-click opens a menu: no list
         Sidebar.GroupClicked += group =>
         {
             _cascade.CloseAll(); // the rows below the heading move

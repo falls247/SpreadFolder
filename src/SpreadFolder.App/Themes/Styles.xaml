@@ -838,4 +838,8 @@
         <Style x:Key="Glyph.Pane" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Glyph.GroupFolder}">
             <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
         </Style>
+        <!-- The folder icon of a ブックマーク folder (アイコンの色), the folder's color by default -->
+        <Style x:Key="Glyph.BookmarkFolder" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Glyph.GroupFolder}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Folder}" />
+        </Style>
 </ResourceDictionary>

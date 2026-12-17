@@ -232,6 +232,20 @@ public partial class SidebarView : UserControl
     public event Action<SidebarGroupViewModel>? GroupPressed;
 
     /// <summary>
+    /// The pointer entered a section's header: the element it rests on and the one the list goes beside (the header with
+    /// its buttons). A folded section lists its rows when the pointer rests there.
+    /// </summary>
+    public event Action<FrameworkElement, FrameworkElement, SidebarSectionViewModel>? SectionEntered;
+
+    /// <summary>The pointer moved on a section's header with no button held (as <see cref="ItemMoved"/>).</summary>
+    public event Action<FrameworkElement, FrameworkElement, SidebarSectionViewModel, Point>? SectionMoved;
+
+    public event Action<FrameworkElement>? SectionLeft;
+
+    /// <summary>A section's header was pressed (a click folds or unfolds it, a right-click opens a menu): its list closes.</summary>
+    public event Action<SidebarSectionViewModel>? SectionPressed;
+
+    /// <summary>
     /// A 登録グループ heading was dragged and released among its section's rows: the group goes to the insertion index
     /// of the section's groups (0…Count, counted with the group still in place).
     /// </summary>
@@ -1105,6 +1119,55 @@ public partial class SidebarView : UserControl
     // ---- 登録グループ headings and the sections' blank area ---------------------------------------------
 
     private static SidebarGroupViewModel? GroupOf(object sender) => (sender as FrameworkElement)?.DataContext as SidebarGroupViewModel;
+
+    // ---- section headers: a folded section lists its rows in a cascade ---------------------------------
+
+    private static SidebarSectionViewModel? SectionOf(object sender) => (sender as FrameworkElement)?.DataContext as SidebarSectionViewModel;
+
+    /// <summary>The list goes beside the whole header (with its buttons, which it must not cover), not the title alone.</summary>
+    private static FrameworkElement SectionPlacement(FrameworkElement header) => header.Parent as DockPanel ?? header;
+
+    private void OnSectionEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement header && SectionOf(sender) is { } section)
+        {
+            SectionEntered?.Invoke(header, SectionPlacement(header), section);
+        }
+    }
+
+    private void OnSectionLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement header)
+        {
+            if (ReferenceEquals(header, _noRearm))
+            {
+                _noRearm = null;
+            }
+
+            SectionLeft?.Invoke(header);
+        }
+    }
+
+    private void OnSectionMove(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement header
+            && !ReferenceEquals(header, _noRearm)
+            && e.LeftButton == MouseButtonState.Released
+            && e.RightButton == MouseButtonState.Released
+            && SectionOf(sender) is { } section)
+        {
+            SectionMoved?.Invoke(header, SectionPlacement(header), section, e.GetPosition(this));
+        }
+    }
+
+    private void OnSectionPressed(object sender, MouseButtonEventArgs e)
+    {
+        _noRearm = sender as FrameworkElement; // folded or unfolded, or a menu: its list does not come back under the pointer
+        if (SectionOf(sender) is { } section)
+        {
+            SectionPressed?.Invoke(section);
+        }
+    }
 
     private void OnGroupEnter(object sender, MouseEventArgs e)
     {

@@ -260,12 +260,39 @@ public sealed partial class MainViewModel
     /// section's order: its 登録フォルダ that can be opened (not missing, not responding), or its 登録ペイン, each listing
     /// the folders of its folder tabs (a click opens the pane group). Read from memory: no disk access.
     /// </summary>
-    private IReadOnlyList<AnchorFolder> FoldersOfGroup(SidebarGroupViewModel group)
+    private IReadOnlyList<AnchorFolder> FoldersOfGroup(SidebarGroupViewModel group) =>
+        AnchorRowsOf(group.Section, RegisteredGrouping.MembersOf(GroupStore(group.Section).GroupedEntries, group.Id));
+
+    /// <summary>
+    /// What the cascade of the folded 登録フォルダ or 登録ペイン header lists (<see cref="SidebarSectionViewModel.RowsSource"/>),
+    /// as the section shows them: the entries in no group, then each 登録グループ (collapsed or not), listing its members
+    /// (<see cref="FoldersOfGroup"/>). Read from memory: no disk access.
+    /// </summary>
+    private IReadOnlyList<AnchorFolder> RowsOfSection(RegisteredSectionKind kind)
     {
-        var members = RegisteredGrouping.MembersOf(GroupStore(group.Section).GroupedEntries, group.Id);
-        if (group.Section == RegisteredSectionKind.Folders)
+        var store = GroupStore(kind);
+        var entries = store.GroupedEntries;
+        var groups = store.Groups;
+        var known = groups.Select(g => g.Id).ToHashSet(StringComparer.Ordinal);
+        var rows = AnchorRowsOf(kind, entries.Where(e => e.GroupId is null || !known.Contains(e.GroupId)).Select(e => e.Id).ToList()).ToList();
+        foreach (var group in groups)
         {
-            return members
+            var members = AnchorRowsOf(kind, RegisteredGrouping.MembersOf(entries, group.Id));
+            rows.Add(new AnchorFolder(group.Name, string.Empty, new AnchorFolders(group.Name, members), Color: group.Color, Kind: AnchorRowKind.Group));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// The cascade rows of the entries <paramref name="ids"/> of a section, in that order: the 登録フォルダ that can be opened
+    /// (in their アイコンの色), or the 登録ペイン, each listing the folders of its folder tabs (a click opens the pane group).
+    /// </summary>
+    private IReadOnlyList<AnchorFolder> AnchorRowsOf(RegisteredSectionKind kind, IReadOnlyList<string> ids)
+    {
+        if (kind == RegisteredSectionKind.Folders)
+        {
+            return ids
                 .Select(id => Registered.FirstOrDefault(r => r.Id == id))
                 .OfType<SidebarItemViewModel>()
                 .Where(r => !r.IsDisabled)
@@ -274,7 +301,7 @@ public sealed partial class MainViewModel
         }
 
         var panes = new List<AnchorFolder>();
-        foreach (string id in members)
+        foreach (string id in ids)
         {
             if (PanesStore.Find(id) is not { } pane || RegisteredPanes.FirstOrDefault(r => r.Id == id) is not { } row)
             {
@@ -282,7 +309,7 @@ public sealed partial class MainViewModel
             }
 
             var folders = PaneLayoutSettings.FolderPathsOf(pane.Layout).Select(path => new AnchorFolder(PathTools.DisplayName(path), path)).ToList();
-            panes.Add(new AnchorFolder(pane.Name, string.Empty, new AnchorFolders(pane.Name, folders), () => _ = OpenRegisteredPaneAsync(row), row.Color));
+            panes.Add(new AnchorFolder(pane.Name, string.Empty, new AnchorFolders(pane.Name, folders), () => _ = OpenRegisteredPaneAsync(row), row.Color, AnchorRowKind.Pane));
         }
 
         return panes;
