@@ -520,6 +520,7 @@ public sealed partial class MainViewModel
         foreach (var pane in shown.Where(p => !before.Contains(p) && !p.IsStale))
         {
             View?.ScrollTo(pane, pane.SavedScrollOffset);
+            StartAutoRefreshOnShow(pane);
         }
 
         await Task.WhenAll(shown.Where(p => p.IsStale).Select(async p =>

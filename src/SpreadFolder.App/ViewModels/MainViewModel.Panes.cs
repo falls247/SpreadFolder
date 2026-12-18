@@ -832,6 +832,10 @@ public sealed partial class MainViewModel
         {
             await LoadTabAsync(pane);
         }
+        else
+        {
+            StartAutoRefreshOnShow(pane);
+        }
 
         if (IsVisible(pane))
         {
@@ -903,6 +907,10 @@ public sealed partial class MainViewModel
         if (pane.IsStale)
         {
             await LoadTabAsync(pane);
+        }
+        else
+        {
+            StartAutoRefreshOnShow(pane);
         }
 
         foreach (var shown in VisiblePanes)
