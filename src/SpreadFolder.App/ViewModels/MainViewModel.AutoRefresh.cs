@@ -147,13 +147,28 @@ public sealed partial class MainViewModel
     private bool CanAutoRefresh(bool force = false) => AutoRefreshBlockReason(force) is null;
 
     /// <summary>Why <see cref="CanAutoRefresh"/> is false (a short word for app.log), null when it is true.</summary>
-    private string? AutoRefreshBlockReason(bool force) =>
+    /// <param name="shownNow">The first check of a tab just shown: recent input does not hold it (<see cref="StartAutoRefreshOnShow"/>).</param>
+    private string? AutoRefreshBlockReason(bool force, bool shownNow = false) =>
         !force && _autoRefreshMs <= 0 ? "off"
         : _fileOpBusy ? "file operation"
         : _cutCheckBusy ? "cut check"
         : FileDragOut.IsDragging ? "drag-out"
         : View is not { } view ? "no window"
-        : view.AutoRefreshBlockReason;
+        : view.AutoRefreshBlockReason(ignoreInput: shownNow);
+
+    /// <summary>
+    /// A folder tab that was not read again came on screen (a switch to it, its group shown, put in a
+    /// pane): it is checked at once if due, without waiting for the input to settle. Its cards are from
+    /// when it was hidden (hidden tabs are not checked), and the user who scrolls or clicks on right
+    /// after the switch would otherwise hold the check (<c>input</c>) until the hands rest.
+    /// </summary>
+    private void StartAutoRefreshOnShow(PaneViewModel pane)
+    {
+        if (!pane.IsStale && pane.AutoRefreshPath is not null && IsVisible(pane))
+        {
+            _ = AutoRefreshPaneAsync(pane, shownNow: true);
+        }
+    }
 
     /// <summary>One beat: every pane on screen is checked on its own (a pane waiting for its folder does not hold the others).</summary>
     private void AutoRefreshTick()
@@ -172,7 +187,8 @@ public sealed partial class MainViewModel
     }
 
     /// <param name="force">Now, whatever the interval and the setting (the window was shown again).</param>
-    private async Task AutoRefreshPaneAsync(PaneViewModel tab, bool force = false)
+    /// <param name="shownNow">The tab just came on screen: recent input and held buttons do not hold this check.</param>
+    private async Task AutoRefreshPaneAsync(PaneViewModel tab, bool force = false, bool shownNow = false)
     {
         try
         {
@@ -195,7 +211,7 @@ public sealed partial class MainViewModel
                 return; // not due, or held back after failures: the next beat decides again
             }
 
-            if (AutoRefreshBlockReason(force) is { } blocked)
+            if (AutoRefreshBlockReason(force, shownNow) is { } blocked)
             {
                 NoteAutoRefreshWait(state, blocked, now);
                 return; // busy: the next beat decides again
@@ -230,7 +246,7 @@ public sealed partial class MainViewModel
             }
 
             // Checked again after the await: the user may have moved, reloaded or started something.
-            string? dropped = AutoRefreshBlockReason(force)
+            string? dropped = AutoRefreshBlockReason(force, shownNow)
                 ?? (!IsVisible(tab) ? "hidden during check"
                 : tab.LoadGeneration != generation ? "reloaded during check"
                 : !PathTools.Comparer.Equals(tab.AutoRefreshPath, path) ? "moved during check"

@@ -116,7 +116,8 @@ public interface IMainView
     bool IsAutoRefreshBlocked { get; }
 
     /// <summary>Why <see cref="IsAutoRefreshBlocked"/> holds (a short word for app.log), null when it does not.</summary>
-    string? AutoRefreshBlockReason { get; }
+    /// <param name="ignoreInput">Recent input and held buttons do not count (the first check of a tab just shown).</param>
+    string? AutoRefreshBlockReason(bool ignoreInput);
 
     /// <summary>The window is the active one (app.log of the auto refresh: waits while another app is in front are told apart).</summary>
     bool IsWindowActive { get; }
@@ -798,6 +799,10 @@ public sealed partial class MainViewModel : ObservableObject
         if (reload)
         {
             await LoadTabAsync(pane);
+        }
+        else if (switched)
+        {
+            StartAutoRefreshOnShow(pane);
         }
 
         if ((switched || reload) && IsVisible(pane))

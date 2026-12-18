@@ -4520,12 +4520,16 @@ public partial class MainWindow : Window, IMainView, ICardHost
 
     bool IMainView.IsAutoRefreshBlocked => AutoRefreshBlockReason() is not null;
 
-    string? IMainView.AutoRefreshBlockReason => AutoRefreshBlockReason();
+    string? IMainView.AutoRefreshBlockReason(bool ignoreInput) => AutoRefreshBlockReason(ignoreInput);
 
     bool IMainView.IsWindowActive => IsActive;
 
     /// <summary>What on screen keeps the auto refresh waiting (a short word for app.log), null when nothing does.</summary>
-    private string? AutoRefreshBlockReason() =>
+    /// <param name="ignoreInput">
+    /// A tab just came on screen: the press or key that showed it, and the scrolling right after, do
+    /// not hold its first check (the user has not worked on its list yet; the scroll position is kept).
+    /// </param>
+    private string? AutoRefreshBlockReason(bool ignoreInput = false) =>
         WindowState == WindowState.Minimized ? "minimized"
         : IsNameBusy ? "name edit"
         : IsAddressEditing ? "address edit" // a list swapped under the edit box is the IME's way into a big layout (see MainWindow.xaml)
@@ -4535,6 +4539,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         : _cascade.IsMenuOpen ? "menu open"
         : _cascade.IsHoverPending ? "hover pending"
         : _modalDepth > 0 ? "dialog"
+        : ignoreInput ? null
         : Mouse.LeftButton == MouseButtonState.Pressed ? "left button"
         : Mouse.RightButton == MouseButtonState.Pressed ? "right button"
         : Mouse.MiddleButton == MouseButtonState.Pressed ? "middle button"
