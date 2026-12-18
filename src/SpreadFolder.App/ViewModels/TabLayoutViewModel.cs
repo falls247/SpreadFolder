@@ -87,6 +87,13 @@ public sealed partial class TabLayoutViewModel : ObservableObject, ICascadeAncho
     [ObservableProperty]
     private bool _isSwapTarget;
 
+    /// <summary>
+    /// A file drag over this tab, whose content is not on screen, would move or copy into its folder
+    /// when released now (Issue #19; set by <c>MainWindow.SetDropMark</c>).
+    /// </summary>
+    [ObservableProperty]
+    private bool _isDropTarget;
+
     /// <summary>The tab is in a pane group (on screen or not): it has a pane colour.</summary>
     public bool IsGrouped => PaneSlot >= 0;
 

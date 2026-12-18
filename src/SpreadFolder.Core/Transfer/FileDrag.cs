@@ -123,6 +123,16 @@ public static class FileDrag
         EffectFor(sources, target, keys, allowed, copyInPlace: CopiesInPlace(keys));
 
     /// <summary>
+    /// The effect of dropping <paramref name="sources"/> on the header of a folder tab whose content
+    /// is not on screen (Issue #19): as <see cref="DropEffectFor"/>, except for the default with no
+    /// key: a move, also across local drives, unless the target or a source is on the network
+    /// (<see cref="TransferRules.IsNetworkPath"/>; a mapped drive letter is not recognized), which
+    /// copies (Shift moves there). Ctrl copies, Shift moves, Alt makes shortcuts, as everywhere.
+    /// </summary>
+    public static DropEffects DropEffectForTab(IReadOnlyList<string>? sources, string? target, DropKeys keys, DropEffects allowed) =>
+        EffectFor(sources, target, keys, allowed, copyInPlace: false, tabDefault: true);
+
+    /// <summary>
     /// A drop on the shown folder with these keys may copy items into the folder they are already
     /// in (Ctrl alone, as Explorer's Ctrl+drag inside one folder). Any other key state, also the
     /// default copy across volumes, never duplicates in place: only an explicit copy does.
@@ -166,7 +176,7 @@ public static class FileDrag
         return any && (allowed & DropEffects.Link) != 0 ? DropEffects.Link : DropEffects.None;
     }
 
-    private static DropEffects EffectFor(IReadOnlyList<string>? sources, string? target, DropKeys keys, DropEffects allowed, bool copyInPlace)
+    private static DropEffects EffectFor(IReadOnlyList<string>? sources, string? target, DropKeys keys, DropEffects allowed, bool copyInPlace, bool tabDefault = false)
     {
         if (sources is null || sources.Count == 0)
         {
@@ -193,6 +203,16 @@ public static class FileDrag
         else if (shift)
         {
             kind = TransferKind.Move;
+        }
+        else if (tabDefault)
+        {
+            bool network = target is not null && TransferRules.IsNetworkPath(target);
+            foreach (string source in sources)
+            {
+                network |= TransferRules.IsNetworkPath(source);
+            }
+
+            kind = network ? TransferKind.Copy : TransferKind.Move;
         }
         else
         {

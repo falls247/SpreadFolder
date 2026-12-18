@@ -312,6 +312,10 @@
                         <DataTrigger Binding="{Binding IsSwapTarget}" Value="True">
                             <Setter TargetName="SwapMark" Property="Visibility" Value="Visible" />
                         </DataTrigger>
+                        <!-- files dragged onto this tab (not on screen) would go into its folder (MainWindow.SetDropMark) -->
+                        <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                            <Setter TargetName="SwapMark" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding IsOnScreen}" Value="True">
                             <Setter TargetName="GroupBar" Property="Background" Value="{DynamicResource Brush.Accent}" />
                         </DataTrigger>

@@ -1298,10 +1298,22 @@ public partial class MainWindow : Window, IMainView, ICardHost
         if (key == Key.F2 && modifiers == ModifierKeys.None)
         {
             // The selected item (as Delete, never the item under the pointer); several: all of them
-            // as "name (1)", "name (2)"…, the box on the focused one; nothing selected: nothing.
-            if (!e.IsRepeat && _vm.RenameCandidate(out var batch) is { } card)
+            // as "name (1)", "name (2)"…, the box on the focused one. Nothing selected: the name of the
+            // 登録ペイン the group on screen came from (Issue #20, RenameKey), else nothing.
+            if (e.IsRepeat)
             {
-                BeginRename(card, batch: batch);
+                return true;
+            }
+
+            switch (RenameKey.Decide(_vm.ActivePane.Selection.Count, _vm.IsShownGroupRegistered))
+            {
+                case RenameKeyTarget.Items when _vm.RenameCandidate(out var batch) is { } card:
+                    BeginRename(card, batch: batch);
+                    break;
+                case RenameKeyTarget.RegisteredPane:
+                    _cascade.CloseAll(); // the name dialog takes the foreground
+                    _vm.RenameShownRegisteredPane();
+                    break;
             }
 
             return true;
@@ -1843,6 +1855,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
     /// <summary>
     /// The folder under the pointer during a drag, and what to highlight (a <see cref="CardViewModel"/>,
     /// <see cref="SidebarItemViewModel"/> or <see cref="BreadcrumbItem"/>; null for the list itself).
+    /// <paramref name="OnTab"/>: the header of a folder tab whose content is not on screen (Issue #19;
+    /// its own default effect, <see cref="FileDrag.DropEffectForTab"/>).
     /// <paramref name="ShownFolder"/>: the blank part of the shown folder's list or one of its files,
     /// which drops into that folder (Explorer's rule; Ctrl may duplicate in place there).
     /// <paramref name="OnFile"/>: the path of the file card or row under the pointer (a release on a
@@ -1850,7 +1864,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
     /// folder's list that takes no drop now (loading, a failed load, a busy or missing folder item);
     /// it refuses the drop instead of making it a registration, so the list has no registering holes.
     /// </summary>
-    private readonly record struct FolderTarget(string Folder, object? Mark, bool ShownFolder = false, string? OnFile = null, bool Refused = false);
+    private readonly record struct FolderTarget(string Folder, object? Mark, bool ShownFolder = false, string? OnFile = null, bool Refused = false, bool OnTab = false);
 
     /// <summary>
     /// A drag over a folder: the folder, the dragged paths, the effect a release would have there,
@@ -2067,6 +2081,20 @@ public partial class MainWindow : Window, IMainView, ICardHost
     private bool RegistersOwnDrag(DragEventArgs e) =>
         FileDragOut.Current is { IntoFolders: true } && (IsInRegisteredArea(e.OriginalSource) || IsInFilesArea(e.OriginalSource));
 
+    /// <summary>The element is part of the tab strip (a tab header there is a drop target, Issue #19).</summary>
+    private bool IsInTabStrip(DependencyObject element)
+    {
+        for (var node = element; node is not null; node = ParentOf(node))
+        {
+            if (ReferenceEquals(node, TabStrip))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// The element under the pointer is in the address bar. Its folder names take drops
     /// (<see cref="FolderTargetAt"/>); the rest of it (separators, 「…」, the room after the crumbs,
@@ -2119,7 +2147,9 @@ public partial class MainWindow : Window, IMainView, ICardHost
             ? DropEffects.None
             : target.ShownFolder
                 ? FileDrag.DropEffectForShownFolder(sources, target.Folder, keys, allowed)
-                : FileDrag.DropEffectFor(sources, target.Folder, keys, allowed);
+                : target.OnTab
+                    ? FileDrag.DropEffectForTab(sources, target.Folder, keys, allowed)
+                    : FileDrag.DropEffectFor(sources, target.Folder, keys, allowed);
         bool copyInPlace = target.ShownFolder && effect == DropEffects.Copy && FileDrag.CopiesInPlace(keys);
         return new FolderDrop(target, sources, effect, copyInPlace);
     }
@@ -2161,6 +2191,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
                     return crumb.ToolTip is { } path && PathTools.IsFullyQualified(path) && !NetworkPaths.IsVirtual(path) ? new FolderTarget(path, crumb) : null;
                 case FrameworkElement { DataContext: SidebarItemViewModel item }:
                     return _vm.PasteFolderOf(item.ToItemRef()) is { } folder ? new FolderTarget(folder, item) : null;
+                case FrameworkElement { DataContext: TabLayoutViewModel tab } when IsInTabStrip(node):
+                    return TabDropTarget(tab);
             }
         }
 
@@ -2177,6 +2209,15 @@ public partial class MainWindow : Window, IMainView, ICardHost
         // よく使う項目 / PC) and the placeholder keep the old null (a registration for Explorer drags)
         FolderTarget? RefusedInFolder() =>
             HasTabIn(pane) && (pane ?? _vm.ActivePane).FolderTargetPath is { } real ? new FolderTarget(real, null, Refused: true) : null;
+
+        // a tab of the strip whose content is not on screen (not the shown tab, not in the group on screen): its
+        // folder (the one it shows inside its root; not checked here, TransferIntoAsync does). Other tabs and
+        // the top lists, browser tabs, ネットワーク and ごみ箱 are no folder target (null: as before, the window decides).
+        static FolderTarget? TabDropTarget(TabLayoutViewModel tab) =>
+            !tab.IsSelected && !tab.IsOnScreen && !tab.IsBrowserTab && tab.ActivePane.FolderTargetPath is { } path
+                && PathTools.IsFullyQualified(path)
+                ? new FolderTarget(path, tab, OnTab: true)
+                : null;
 
         // the pane of the drop shows a tab (not an empty pane, not the placeholder); the active one off the panes
         bool HasTabIn(PaneViewModel? target) => !(target ?? _vm.ActivePane).IsPlaceholder;
@@ -2228,6 +2269,9 @@ public partial class MainWindow : Window, IMainView, ICardHost
                     break;
                 case BreadcrumbItem crumb:
                     crumb.IsDropTarget = on;
+                    break;
+                case TabLayoutViewModel tab:
+                    tab.IsDropTarget = on;
                     break;
             }
         }

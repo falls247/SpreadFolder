@@ -191,6 +191,29 @@ public class FileDragTests
         Assert.Equal(expected, FileDrag.DropEffectFor([@"E:\a\x.txt"], target, keys, allowed));
     }
 
+    // ---- FileDrag.DropEffectForTab (Issue #19: a drop on a tab whose content is not on screen) ----
+
+    [Theory]
+    [InlineData(@"E:\a\x.txt", @"E:\b", DropKeys.None, DropEffects.Move)]
+    [InlineData(@"E:\a\x.txt", @"F:\b", DropKeys.None, DropEffects.Move)]          // across local drives: still a move
+    [InlineData(@"E:\a\x.txt", @"F:\b", DropKeys.Control, DropEffects.Copy)]
+    [InlineData(@"E:\a\x.txt", @"\\srv\s\b", DropKeys.None, DropEffects.Copy)]     // onto the network: a copy
+    [InlineData(@"E:\a\x.txt", @"\\srv\s\b", DropKeys.Shift, DropEffects.Move)]    // Shift moves there
+    [InlineData(@"\\srv\s\x.txt", @"E:\b", DropKeys.None, DropEffects.Copy)]        // from the network: a copy too
+    [InlineData(@"E:\a\x.txt", @"F:\b", DropKeys.Alt, DropEffects.Link)]
+    [InlineData(@"E:\a\x.txt", @"F:\b", DropKeys.Control | DropKeys.Shift, DropEffects.None)]
+    public void DropEffectForTab_MovesByDefault_CopiesWithCtrlOrOverTheNetwork(string source, string target, DropKeys keys, DropEffects expected)
+    {
+        Assert.Equal(expected, FileDrag.DropEffectForTab([source], target, keys, All));
+    }
+
+    [Fact]
+    public void DropEffectForTab_IntoTheFolderItIsIn_OrIntoItself_IsNone()
+    {
+        Assert.Equal(DropEffects.None, FileDrag.DropEffectForTab([@"E:\b\x.txt"], @"E:\b", DropKeys.None, All));
+        Assert.Equal(DropEffects.None, FileDrag.DropEffectForTab([@"E:\b"], @"E:\b\sub", DropKeys.None, All));
+    }
+
     [Fact]
     public void DropEffectFor_OntoASource_IntoItsOwnFolder_OrFromTheRecycleBin_IsNone()
     {

@@ -289,6 +289,27 @@ public sealed partial class MainViewModel
         RefreshRegisteredPanes();
     }
 
+    /// <summary>The pane group on screen was opened from (or registered as) a 登録ペイン that still exists.</summary>
+    public bool IsShownGroupRegistered => ShownRegisteredPaneRow() is not null;
+
+    /// <summary>
+    /// F2 with nothing selected (Issue #20): the name of the 登録ペイン the group on screen came from,
+    /// as the row's 「名前の変更」. False when the group is no 登録ペイン.
+    /// </summary>
+    public bool RenameShownRegisteredPane()
+    {
+        if (ShownRegisteredPaneRow() is not { } row)
+        {
+            return false;
+        }
+
+        RenameRegisteredPane(row);
+        return true;
+    }
+
+    private RegisteredPaneItemViewModel? ShownRegisteredPaneRow() =>
+        _shownGroup?.RegisteredPaneId is { } id ? RegisteredPanes.FirstOrDefault(r => r.Id == id) : null;
+
     /// <summary>The row's menu 「削除」 (asked first). The tabs and the group on screen stay.</summary>
     public void DeleteRegisteredPane(RegisteredPaneItemViewModel row)
     {
