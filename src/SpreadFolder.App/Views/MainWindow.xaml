@@ -418,9 +418,26 @@
                 </StackPanel>
 
                 <Grid Grid.Column="8">
-                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE72C;" ToolTip="{views:ShortcutTip Text=更新, Id=Refresh}" AutomationProperties.Name="更新"
+                    <!-- Dragged downward and let go: 追従モード (MainWindow.FollowLatest.cs); the arrow shows the mode -->
+                    <Button x:Name="RefreshButton" AutomationProperties.Name="更新"
                             Command="{Binding RefreshCommand}"
-                            IsEnabled="{Binding ActivePane.IsLoading, Converter={StaticResource Not}}" />
+                            IsEnabled="{Binding ActivePane.IsLoading, Converter={StaticResource Not}}"
+                            PreviewMouseLeftButtonDown="OnRefreshPreviewLeftDown" PreviewMouseMove="OnRefreshPreviewMouseMove"
+                            PreviewMouseLeftButtonUp="OnRefreshPreviewLeftUp" LostMouseCapture="OnRefreshLostMouseCapture">
+                        <Button.Style>
+                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource Btn.Icon}">
+                                <Setter Property="Content" Value="&#xE72C;" />
+                                <Setter Property="ToolTip" Value="{views:ShortcutTip Text=更新, Id=Refresh, Tail=。下へドラッグして離すと最新の項目を追い続けます（Shift + F5）}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFollowingLatest}" Value="True">
+                                        <Setter Property="Content" Value="&#xE74B;" />
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                        <Setter Property="ToolTip" Value="最新の項目を追っています（何か操作すると終わります）" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <ContentControl Style="{StaticResource Spinner}" Width="16" Height="16"
                                     Visibility="{Binding ActivePane.IsLoading, Converter={StaticResource BoolToVis}}" />
                 </Grid>

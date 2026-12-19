@@ -98,6 +98,7 @@ public static class ShortcutCatalog
             new("Alt + ↑ / Backspace", "1 つ上のフォルダへ", ShortcutId.Up), // same switch: Alt + Up, Key.Back → GoUpCommand
             new("Alt + ↓", "選択した 1 つのフォルダに入る"), // same switch: Alt + Down → FolderToEnter
             new("F5", "最新の情報に更新", ShortcutId.Refresh), // same switch: Key.F5 → RefreshCommand
+            new("Shift + F5", "最新の項目を追い続ける（自動更新のたびに並びの末尾を選択。更新ボタンを下へドラッグして離しても入る。ほかのキー・クリック・ホイールで終わる）"), // same switch: Key.F5 with Shift → BeginFollowLatest; ends: MainWindow.FollowLatest.cs
         ]),
         new("タブ",
         [

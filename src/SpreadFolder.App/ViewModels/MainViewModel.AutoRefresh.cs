@@ -36,6 +36,12 @@ public sealed partial class MainViewModel
     /// <summary>The interval in milliseconds; 0 while the auto refresh is off.</summary>
     private long _autoRefreshMs;
 
+    /// <summary><c>auto_refresh_seconds</c> in ms, also while <c>auto_refresh</c> is off: the interval of the pane that follows its last item.</summary>
+    private long _followIntervalMs = 5000;
+
+    /// <summary>The interval of <paramref name="pane"/>: the following pane is read again also with the setting off.</summary>
+    private long IntervalFor(PaneViewModel pane) => ReferenceEquals(pane, _followPane) ? _followIntervalMs : _autoRefreshMs;
+
     /// <summary>
     /// What the auto refresh keeps per pane: the wait of its last check (one check at a time per
     /// pane: it gives up after <see cref="AutoRefreshWait"/>, which also cancels the listing), and the
@@ -67,13 +73,20 @@ public sealed partial class MainViewModel
     private void ApplyAutoRefreshSetting(AppSettings settings)
     {
         _autoRefreshMs = settings.AutoRefresh ? settings.AutoRefreshSeconds * 1000L : 0;
+        _followIntervalMs = settings.AutoRefreshSeconds * 1000L; // the interval is kept while auto_refresh is off
+        UpdateAutoRefreshTimer();
+    }
+
+    /// <summary>The beat runs while the setting is on or a pane follows its last item (<see cref="IsFollowingLatest"/>).</summary>
+    private void UpdateAutoRefreshTimer()
+    {
         if (_autoRefreshTimer is null)
         {
             _autoRefreshTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher) { Interval = AutoRefreshBeat };
             _autoRefreshTimer.Tick += (_, _) => AutoRefreshTick();
         }
 
-        if (_autoRefreshMs > 0)
+        if (_autoRefreshMs > 0 || _followPane is not null)
         {
             if (!_autoRefreshTimer.IsEnabled)
             {
@@ -94,6 +107,7 @@ public sealed partial class MainViewModel
     /// </summary>
     public void OnWindowHidden(WindowPlacementSetting? window)
     {
+        EndFollowLatest("window hidden");
         SaveState(window);
         _autoRefreshTimer?.Stop();
         var stores = _services.Stores;
@@ -135,6 +149,7 @@ public sealed partial class MainViewModel
     public void StopAutoRefresh()
     {
         _autoRefreshMs = 0;
+        _followPane = null;
         _autoRefreshTimer?.Stop();
     }
 
@@ -148,8 +163,8 @@ public sealed partial class MainViewModel
 
     /// <summary>Why <see cref="CanAutoRefresh"/> is false (a short word for app.log), null when it is true.</summary>
     /// <param name="shownNow">The first check of a tab just shown: recent input does not hold it (<see cref="StartAutoRefreshOnShow"/>).</param>
-    private string? AutoRefreshBlockReason(bool force, bool shownNow = false) =>
-        !force && _autoRefreshMs <= 0 ? "off"
+    private string? AutoRefreshBlockReason(bool force, bool shownNow = false, bool following = false) =>
+        !force && !following && _autoRefreshMs <= 0 ? "off"
         : _fileOpBusy ? "file operation"
         : _cutCheckBusy ? "cut check"
         : FileDragOut.IsDragging ? "drag-out"
@@ -180,6 +195,7 @@ public sealed partial class MainViewModel
         }
 
         _lastBeatAt = now;
+        CheckFollowLatest();
         foreach (var pane in VisiblePanes)
         {
             _ = AutoRefreshPaneAsync(pane);
@@ -205,13 +221,14 @@ public sealed partial class MainViewModel
             }
 
             long now = Environment.TickCount64;
-            if ((!force && now - tab.LastListedAt < _autoRefreshMs)
+            bool following = ReferenceEquals(tab, _followPane);
+            if ((!force && now - tab.LastListedAt < IntervalFor(tab))
                 || (PathTools.Comparer.Equals(path, state.FailPath) && now < state.HoldUntil))
             {
                 return; // not due, or held back after failures: the next beat decides again
             }
 
-            if (AutoRefreshBlockReason(force, shownNow) is { } blocked)
+            if (AutoRefreshBlockReason(force, shownNow, following) is { } blocked)
             {
                 NoteAutoRefreshWait(state, blocked, now);
                 return; // busy: the next beat decides again
@@ -246,7 +263,7 @@ public sealed partial class MainViewModel
             }
 
             // Checked again after the await: the user may have moved, reloaded or started something.
-            string? dropped = AutoRefreshBlockReason(force, shownNow)
+            string? dropped = AutoRefreshBlockReason(force, shownNow, following)
                 ?? (!IsVisible(tab) ? "hidden during check"
                 : tab.LoadGeneration != generation ? "reloaded during check"
                 : !PathTools.Comparer.Equals(tab.AutoRefreshPath, path) ? "moved during check"
@@ -275,7 +292,14 @@ public sealed partial class MainViewModel
                     double offset = View?.GetScrollOffset(tab) ?? 0;
                     if (tab.ApplyPolledListing(fresh, now))
                     {
-                        View?.ScrollTo(tab, offset); // the items view rebuilt its rows: stay where the user was
+                        if (following && IsFollowValid(tab))
+                        {
+                            JumpToLatest(tab); // 追従モード: as an End press after the refresh
+                        }
+                        else
+                        {
+                            View?.ScrollTo(tab, offset); // the items view rebuilt its rows: stay where the user was
+                        }
                     }
 
                     RefreshOverlays([tab]); // a sync changes the marks, not the listing (ListingChanges ignores the attributes)
@@ -403,7 +427,7 @@ public sealed partial class MainViewModel
             AppLog.Info($"Auto refresh: the folder did not answer ({reason}); checking less often"); // no path in the log
         }
 
-        long interval = Math.Max(_autoRefreshMs, 1000);
+        long interval = Math.Max(_autoRefreshMs > 0 ? _autoRefreshMs : _followIntervalMs, 1000);
         long hold = Math.Min(interval << Math.Min(state.Failures, 10), Math.Max(interval, AutoRefreshMaxHoldMs));
         state.HoldUntil = Environment.TickCount64 + hold;
     }
