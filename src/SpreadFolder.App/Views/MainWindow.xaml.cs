@@ -346,6 +346,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         PreviewMouseWheel += (_, e) =>
         {
             NoteInput();
+            EndFollowLatestOnPointer(null); // 追従モード: the user scrolls on their own
             CancelSlowRename();
             ZoomTextByWheel(e);
         };
@@ -829,6 +830,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         NoteInput();
+        EndFollowLatestOnKey(e); // the key still does what it does
         CancelSlowRename(); // a key while the slow second click waits: no edit box under it
         if (_vm.IsPaneAdjusting)
         {
@@ -929,6 +931,11 @@ public partial class MainWindow : Window, IMainView, ICardHost
 
         switch (key)
         {
+            case Key.F5 when Keyboard.Modifiers == ModifierKeys.Shift:
+                e.Handled = true;
+                EndAddressEdit();
+                _vm.BeginFollowLatest(); // 追従モード (MainWindow.FollowLatest.cs)
+                break;
             case Key.F5:
                 e.Handled = true;
                 EndAddressEdit(); // not open over a reload of the whole list (see MainWindow.xaml)
@@ -1116,6 +1123,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         NoteInput();
+        EndFollowLatestOnPointer(e.OriginalSource); // the press still does what it does
         CancelSlowRename(); // any press (a double click, a drag, a menu, another item); before the early returns below
         _typedName.Clear(); // a click ends the typed name, as a key move does
         _vm.HideKeyboardCursor(); // the cursor's frame is for the keys only (a click moves the cursor itself)
