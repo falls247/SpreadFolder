@@ -218,6 +218,13 @@
   </table>
   </div>
 
+  <h3 id="fullscreen">全画面表示</h3>
+  <ul>
+    <li><b>切り替え方</b>：<kbd>F11</kbd> を押すか、設定 → 表示 の「全画面表示にする（F11 でも切り替え）」をオンにして OK を押します。タイトルバー（最小化・最大化・閉じるのボタン）と枠を消して、画面いっぱいに表示します。もう一度 <kbd>F11</kbd> を押すか設定をオフにすると、元の大きさ（最大化していたなら最大化）に戻ります。全画面のまま終了すると、次の起動も全画面で始まります。</li>
+    <li><b>タスクバー</b>：既定（オフ）ではタスクバーの上も覆います。設定 → 表示 の「全画面表示のときにタスクバーを表示する」をオンにすると、タスクバーを残してその上までに広げます。</li>
+    <li><b>サイドバー</b>：全画面の間は、サイドバーを隠すのが既定です。左上のボタンで出せるほか、画面の左端にマウスを寄せると半透明で重ねて開きます（下の「<a href="#sidebar">サイドバーを隠しているとき</a>」）。全画面の間に出した・隠した状態は覚えず、全画面をやめると前の状態に戻ります。</li>
+  </ul>
+
   <h2 id="sidebar">サイドバーと登録</h2>
   <figure>
     <img src="images/02-sidebar.png" width="560" height="762" alt="サイドバー" onerror="this.closest('figure').classList.add('missing')">
@@ -315,7 +322,7 @@
   </div>
   <p>検索エンジンは Google（既定）・Bing・Yahoo! JAPAN から選べます。</p>
   <figure>
-    <img src="images/09-settings-actions.png" width="507" height="762" alt="設定の操作ページ" onerror="this.closest('figure').classList.add('missing')">
+    <img src="images/09-settings-actions.png" width="667" height="634" alt="設定の操作ページ" onerror="this.closest('figure').classList.add('missing')">
     <div class="placeholder">スクリーンショット：images/09-settings-actions.png（設定 → 操作 の「アドレスバーでWEB検索」）</div>
     <figcaption>設定 → 操作。「アドレスバーでWEB検索」と検索エンジンの選択。</figcaption>
   </figure>
@@ -363,7 +370,7 @@
       <tr><td><kbd>Alt</kbd>+<kbd>↓</kbd></td><td>選んだフォルダの中へ</td></tr>
       <tr><td>矢印・<kbd>Home</kbd> / <kbd>End</kbd>・<kbd>PageUp</kbd> / <kbd>PageDown</kbd></td><td>項目の移動と選択（<kbd>Shift</kbd> で範囲、<kbd>Ctrl</kbd> で移動だけ）</td></tr>
       <tr><td><kbd>Space</kbd>（フォルダの上）</td><td>中身の一覧</td></tr>
-      <tr><td><kbd>F11</kbd></td><td>全画面表示の切り替え（タイトルバーを消して画面いっぱいに。サイドバーは隠れ、左端にマウスを寄せると重ねて開く）</td></tr>
+      <tr><td><kbd>F11</kbd></td><td>全画面表示の切り替え（タイトルバーを消して画面いっぱいに。サイドバーは隠れ、左端にマウスを寄せると重ねて開く。<a href="#fullscreen">全画面表示</a>）</td></tr>
       <tr><td><kbd>Shift</kbd>+<kbd>F5</kbd></td><td>最新の項目（並びの末尾）を追い続ける。ほかのキー・クリック・ホイールで終わる</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>1</kbd>〜<kbd>9</kbd></td><td>タブの切り替え</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>新しいタブ（タブ列の ＋ と同じ白紙のページ。アドレス欄にすぐ入力できる）</td></tr>
@@ -374,20 +381,21 @@
   </div>
 
   <h2 id="settings">設定</h2>
-  <p>ツールバーの設定ボタンで開きます。主な項目です（全項目は <a href="../specification.md">詳細仕様</a>）。</p>
+  <p>ツールバーの設定ボタンで開きます。上に並ぶ 8 つのタブ（「表示」「カード・一覧」「プレビュー」「操作」「フォルダ」「タブ・ペイン」「履歴」「データ・起動」）でページを切り替えます。主な項目です（全項目は <a href="../specification.md">詳細仕様</a>）。</p>
   <div class="table-wrap">
   <table>
     <thead>
       <tr><th>ページ</th><th>主な項目</th></tr>
     </thead>
     <tbody>
-      <tr><td>表示</td><td>テーマ（システム / ライト / ダーク）、文字の大きさ（100〜150%）、<b>全画面表示</b>（<kbd>F11</kbd> でも切り替え。タスクバーを残すこともできる）、メッセージの表示</td></tr>
+      <tr><td>表示</td><td>テーマ（システム / ライト / ダーク）、文字の大きさ（100〜150%）、<b>全画面表示</b>（<kbd>F11</kbd> でも切り替え）、全画面表示のときにタスクバーを表示する（既定はオフ）、メッセージの表示</td></tr>
       <tr><td>カード・一覧</td><td>カード内のプレビュー・同期状態のマーク・クロップ、詳細表示の名前の列で中身の一覧、中身の一覧の名前の行数、<b>中身の一覧・下の階層が開くまでの時間</b>（ミリ秒）</td></tr>
       <tr><td>プレビュー</td><td>プレビューの大きさ、<b>プレビューが開くまでの時間</b>、MD・動画のプレビュー、ZIP の中身の一覧</td></tr>
       <tr><td>操作</td><td>ダブルクリックで開く、Web ページはこのアプリで開く、<b>アドレスバーでWEB検索</b>（Google / Bing / Yahoo! JAPAN）、実行形式を開く前に確認、右クリックのメニュー、エクスプローラーの新しいタブ</td></tr>
       <tr><td>フォルダ</td><td>隠しファイル・「.」で始まる項目の表示、名前で検索の範囲、自動更新の間隔</td></tr>
       <tr><td>タブ・ペイン</td><td>タブの重複・短縮タブの文字数・自動タブ短縮、並べられるペインの数、登録ペイン</td></tr>
-      <tr><td>データ・起動</td><td>常駐モード（ログオン時に起動・閉じても終了しない）、サムネイルのキャッシュ、このアプリについて（版と配布の種類）</td></tr>
+      <tr><td>履歴</td><td>最近の履歴・よく使う項目（Windows の最近使った項目を含める・追加する、表示件数）、よく使う項目の統計のリセット</td></tr>
+      <tr><td>データ・起動</td><td>常駐モード（ログオン時に起動・閉じても終了しない）、サムネイルのキャッシュ（ディスク・メモリ）、データフォルダを開く、このアプリについて（版と配布の種類）</td></tr>
     </tbody>
   </table>
   </div>
