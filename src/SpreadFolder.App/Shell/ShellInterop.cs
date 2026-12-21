@@ -765,6 +765,42 @@ internal static class ShellInterop
         return ok;
     }
 
+    /// <summary>
+    /// Cuts <paramref name="hole"/> (the window's own pixels) out of the child window <paramref name="hwnd"/>, so that
+    /// the parent's drawing shows there; null gives the window all of itself back. The rest of the region reaches far
+    /// past the window, so that it needs no update when the window grows.
+    /// </summary>
+    public static void SetWindowHole(IntPtr hwnd, System.Drawing.Rectangle? hole)
+    {
+        if (hole is not { } h)
+        {
+            _ = SetWindowRgn(hwnd, IntPtr.Zero, true);
+            return;
+        }
+
+        IntPtr region = CreateRectRgn(-0x4000, -0x4000, 0x4000, 0x4000);
+        IntPtr cut = CreateRectRgn(h.Left, h.Top, h.Right, h.Bottom);
+        _ = CombineRgn(region, region, cut, 4); // RGN_DIFF
+        _ = DeleteObject(cut);
+        if (SetWindowRgn(hwnd, region, true) == 0)
+        {
+            _ = DeleteObject(region); // not taken: still ours (taken, the system owns it)
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowRgn(IntPtr hwnd, IntPtr region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+
+    [DllImport("gdi32.dll")]
+    private static extern int CombineRgn(IntPtr destination, IntPtr source1, IntPtr source2, int mode);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteObject(IntPtr gdiObject);
+
     /// <summary>A mouse button is held down now, wherever the pointer is (over a web page too, which WPF does not see).</summary>
     public static bool IsMouseButtonDown() =>
         (PInvoke.GetAsyncKeyState(0x01) & 0x8000) != 0 || (PInvoke.GetAsyncKeyState(0x02) & 0x8000) != 0; // VK_LBUTTON, VK_RBUTTON

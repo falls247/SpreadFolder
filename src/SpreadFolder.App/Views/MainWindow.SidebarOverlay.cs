@@ -19,7 +19,8 @@ namespace SpreadFolder.Views;
 /// as the overlay it lies over the panes in all the columns and slides in from the left. The overlay opens when the
 /// pointer rests in the band left of the toggle while the sidebar is hidden, and closes when the pointer has left it,
 /// its lists and the preview (<see cref="SidebarAutoReveal"/>). The pointer is polled: over a web page (a window of its
-/// own) WPF sees no mouse, and the pages are hidden while the overlay is shown (WPF cannot draw over them).
+/// own) WPF sees no mouse. WPF cannot draw over a page either: while the overlay is out its place is cut out of the
+/// pages' windows (<see cref="CutPagesForOverlay"/>; hiding the pages left only the background, near black in the dark theme).
 /// </summary>
 public partial class MainWindow
 {
@@ -150,6 +151,7 @@ public partial class MainWindow
         {
             SidebarSlide.X = -(1 - reveal) * SidebarPane.Width;
             SidebarColumn.Width = new GridLength(0);
+            CutPagesForOverlay();
         }
         else
         {
@@ -232,7 +234,7 @@ public partial class MainWindow
         OverlayGrip.Visibility = Visibility.Visible;
         SidebarReveal = 0;
         SidebarPane.Visibility = Visibility.Visible;
-        HidePagesForDrag(false); // recomputed: the pages hide while the overlay is out
+        HidePagesForDrag(false); // recomputed: the overlay's place is cut out of the pages while it is out
         SlideSidebar(1, () => { });
     }
 
@@ -262,7 +264,7 @@ public partial class MainWindow
         SidebarPane.Opacity = 1;
         SidebarSlide.X = 0;
         OverlayGrip.Visibility = Visibility.Collapsed;
-        HidePagesForDrag(false); // recomputed: the pages come back
+        HidePagesForDrag(false); // recomputed: the pages get their whole windows back
     }
 
     private void OnOverlayGripDelta(object sender, DragDeltaEventArgs e)
@@ -270,6 +272,8 @@ public partial class MainWindow
         _cascade.CloseAll();
         _overlayWidth = AppSettings.ClampSidebarWidth(SidebarPane.ActualWidth + e.HorizontalChange);
         SidebarPane.Width = _overlayWidth;
+        SidebarPane.UpdateLayout();
+        CutPagesForOverlay();
     }
 
     private void OnOverlayGripCompleted(object sender, DragCompletedEventArgs e)

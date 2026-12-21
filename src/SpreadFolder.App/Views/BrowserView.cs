@@ -1,8 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SpreadFolder.Core.Infrastructure;
+using SpreadFolder.Core.Layout;
+using SpreadFolder.Core.Stores;
 using SpreadFolder.Core.Paths;
+using SpreadFolder.Shell;
 using SpreadFolder.ViewModels;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -15,7 +19,8 @@ namespace SpreadFolder.Views;
 /// on it). Made the first time its tab is shown and kept in <c>PaneArea</c> (collapsed while another tab is on
 /// screen) until the tab closes: <c>MainWindow</c> never moves it to another parent, which would recreate the
 /// browser window. Its history is the WebView2's only; the pane holds the URL, the title and whether back /
-/// forward can go (what the tab strip, the address bar and open_tabs show).
+/// forward can go (what the tab strip, the address bar and open_tabs show). While the overlay sidebar lies over it,
+/// its place is cut out of the page's window (<see cref="CutOut"/>): the sidebar shows there, the rest stays live.
 /// </summary>
 internal sealed class BrowserView : DockPanel, IDisposable
 {
@@ -24,6 +29,14 @@ internal sealed class BrowserView : DockPanel, IDisposable
     private bool _ready;
     private bool _disposed;
     private string? _pending;
+
+    /// <summary>The overlay sidebar on the screen (device pixels) that the page leaves its place to (<see cref="CutOut"/>).</summary>
+    private PixelRect? _overlay;
+
+    /// <summary>The hole cut in the page's window now (its own pixels; null: none).</summary>
+    private PixelRect? _hole;
+
+    private bool _cutPending;
 
     public BrowserView(PaneViewModel pane, Task<CoreWebView2Environment> environment)
     {
@@ -231,6 +244,57 @@ internal sealed class BrowserView : DockPanel, IDisposable
                 _web.ZoomFactor = 1.0;
                 break;
         }
+    }
+
+    /// <summary>
+    /// The overlay sidebar is at <paramref name="overlay"/> (device pixels on the screen; null: it is gone): the part of
+    /// the page under it is cut out of the page's window, so that what WPF draws there shows (the rest of the page stays
+    /// live and usable); null gives the page its whole window back. Called as the overlay slides and changes width.
+    /// </summary>
+    public void CutOut(PixelRect? overlay)
+    {
+        _overlay = overlay;
+        ApplyCut();
+    }
+
+    private void ApplyCut()
+    {
+        IntPtr hwnd = _web.Handle;
+        if (hwnd == IntPtr.Zero || PresentationSource.FromVisual(_web) is null)
+        {
+            // the page's window is not made yet (shown for the first time): once the layout has made it
+            if (_overlay is not null && !_cutPending)
+            {
+                _cutPending = true;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+                {
+                    _cutPending = false;
+                    if (_web.Handle != IntPtr.Zero && PresentationSource.FromVisual(_web) is not null)
+                    {
+                        ApplyCut();
+                    }
+                });
+            }
+
+            return;
+        }
+
+        PixelRect? hole = null;
+        if (_overlay is { } overlay)
+        {
+            var a = _web.PointToScreen(new Point(0, 0));
+            var b = _web.PointToScreen(new Point(_web.ActualWidth, _web.ActualHeight));
+            int left = (int)Math.Round(a.X), top = (int)Math.Round(a.Y);
+            hole = OverlayCutOut.LocalHole(overlay, new PixelRect(left, top, (int)Math.Round(b.X) - left, (int)Math.Round(b.Y) - top));
+        }
+
+        if (hole == _hole)
+        {
+            return;
+        }
+
+        _hole = hole;
+        ShellInterop.SetWindowHole(hwnd, hole is { } h ? new System.Drawing.Rectangle(h.Left, h.Top, h.Width, h.Height) : null);
     }
 
     /// <summary>The page's own find bar (the browser's UI: Enter / F3 next, Shift + Enter / Shift + F3 previous, Esc closes).</summary>
