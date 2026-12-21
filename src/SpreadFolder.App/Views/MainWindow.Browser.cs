@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using SpreadFolder.Core.Layout;
+using SpreadFolder.Core.Stores;
 using SpreadFolder.ViewModels;
 using Microsoft.Web.WebView2.Core;
 
@@ -15,6 +16,8 @@ namespace SpreadFolder.Views;
 /// (<see cref="PlaceBrowsers"/>), following it while the splitters or the window move (<c>PaneArea.LayoutUpdated</c>).
 /// WPF cannot draw over a page: while a drag is over the panes the pages on screen are hidden (<see cref="HidePagesForDrag"/>),
 /// so that the snap bar, the drop marks and the dragged picture show (in a group, the pane view's box under a page shows its title).
+/// While the overlay sidebar is out the pages stay live, with its place cut out of their windows (<see cref="CutPagesForOverlay"/>):
+/// hiding them (as for a drag) left only the background there, near black in the dark theme.
 /// </summary>
 public partial class MainWindow
 {
@@ -25,6 +28,9 @@ public partial class MainWindow
 
     /// <summary>The pages on screen are hidden for a drag over the panes (<see cref="HidePagesForDrag"/>).</summary>
     private bool _pagesHiddenForDrag;
+
+    /// <summary>The pages on screen leave the overlay sidebar's place to it (<see cref="HidePagesForDrag"/>, <see cref="CutPagesForOverlay"/>).</summary>
+    private bool _pagesCutForOverlay;
 
     /// <summary><c>PaneArea.LayoutUpdated</c> keeps the group's pages over their panes (only while one is on screen in a group).</summary>
     private bool _followingPanes;
@@ -83,7 +89,7 @@ public partial class MainWindow
                 page.VerticalAlignment = VerticalAlignment.Top;
             }
 
-            page.Visibility = _pagesHiddenForDrag ? Visibility.Hidden : Visibility.Visible;
+            ApplyPageLook(page);
         }
 
         bool follow = _shownBrowsers.Values.Any(v => v is not null);
@@ -103,7 +109,11 @@ public partial class MainWindow
         LayOutPages();
     }
 
-    private void OnPaneAreaLayoutUpdated(object? sender, EventArgs e) => LayOutPages();
+    private void OnPaneAreaLayoutUpdated(object? sender, EventArgs e)
+    {
+        LayOutPages();
+        CutPagesForOverlay();
+    }
 
     /// <summary>Each page of the group on screen takes the place and size of its pane view's <see cref="PaneView.BrowserArea"/> (set only when they changed).</summary>
     private void LayOutPages()
@@ -139,26 +149,69 @@ public partial class MainWindow
     /// <summary>
     /// A drag is over the panes (a tab of the strip, a 登録フォルダ row): the pages on screen are hidden, so that what
     /// WPF draws over the panes shows (the snap bar, the drop marks, the dragged picture) and the drop reaches the pane
-    /// (a page would take a dropped folder and navigate to it); false shows them again.
+    /// (a page would take a dropped folder and navigate to it); false shows them again. The overlay sidebar (#24) is
+    /// recomputed here too: while it is out its place is cut out of the pages (a drag meanwhile still hides them).
     /// </summary>
     private void HidePagesForDrag(bool hide)
     {
         hide |= _vm.IsPaneAdjusting; // ペイン調整モード draws over every pane until it ends (a drag that ends meanwhile does not show them)
-        hide |= _sidebarOverlay; // the overlay sidebar (#24) lies over the panes
-        if (_pagesHiddenForDrag == hide)
+        bool cut = _sidebarOverlay; // the overlay sidebar lies over the panes
+        if (_pagesHiddenForDrag == hide && _pagesCutForOverlay == cut)
         {
             return;
         }
 
         _pagesHiddenForDrag = hide;
+        _pagesCutForOverlay = cut;
         foreach (var page in _shownBrowsers.Keys)
         {
-            if (hide && page.HasFocusInside)
-            {
-                Focus(); // the focus must not stay in a window that is hidden
-            }
+            ApplyPageLook(page);
+        }
+    }
 
-            page.Visibility = hide ? Visibility.Hidden : Visibility.Visible;
+    /// <summary>A page on screen as the drag and the overlay want it: hidden for a drag, otherwise shown (cut for the overlay, or whole).</summary>
+    private void ApplyPageLook(BrowserView page)
+    {
+        if (_pagesHiddenForDrag && page.HasFocusInside)
+        {
+            Focus(); // the focus must not stay in a window that is hidden
+        }
+
+        page.CutOut(_pagesCutForOverlay ? OverlayScreenRect() : null);
+        page.Visibility = _pagesHiddenForDrag ? Visibility.Hidden : Visibility.Visible;
+    }
+
+    /// <summary>The overlay sidebar as drawn (its slide included: <c>SidebarSlide</c>), in device pixels on the screen.</summary>
+    private PixelRect? OverlayScreenRect()
+    {
+        if (!_sidebarOverlay || PresentationSource.FromVisual(SidebarPane) is null)
+        {
+            return null;
+        }
+
+        var a = SidebarPane.PointToScreen(new Point(0, 0));
+        var b = SidebarPane.PointToScreen(new Point(SidebarPane.ActualWidth, SidebarPane.ActualHeight));
+        int left = (int)Math.Floor(Math.Min(a.X, b.X));
+        int top = (int)Math.Floor(Math.Min(a.Y, b.Y));
+        return new PixelRect(left, top, (int)Math.Ceiling(Math.Max(a.X, b.X)) - left, (int)Math.Ceiling(Math.Max(a.Y, b.Y)) - top);
+    }
+
+    /// <summary>
+    /// The overlay moved (its slide), changed width (its grip) or the pages moved: the part of each page on screen under
+    /// it is cut out of the page's window (<see cref="BrowserView.CutOut"/>). WPF cannot draw over a page, so the
+    /// sidebar shows only where the page's window leaves it room; the rest of the page stays live.
+    /// </summary>
+    private void CutPagesForOverlay()
+    {
+        if (!_pagesCutForOverlay)
+        {
+            return;
+        }
+
+        var rect = OverlayScreenRect();
+        foreach (var page in _shownBrowsers.Keys)
+        {
+            page.CutOut(rect);
         }
     }
 
@@ -182,6 +235,7 @@ public partial class MainWindow
             Focus(); // the focus must not stay in a window that is hidden
         }
 
+        page.CutOut(null); // shown again later, it is cut anew if the overlay is out
         page.Visibility = Visibility.Collapsed;
         _shownBrowsers.Remove(page);
     }
