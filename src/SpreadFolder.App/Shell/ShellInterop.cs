@@ -766,6 +766,30 @@ internal static class ShellInterop
     }
 
     /// <summary>
+    /// The screen point (physical pixels) is on <paramref name="hwnd"/> itself or one of its child windows (a web page),
+    /// not on another window above it: what the mouse would reach there. Cut-out parts of a child (its region) count
+    /// as the parent's.
+    /// </summary>
+    public static bool IsPointOnWindow(IntPtr hwnd, int x, int y)
+    {
+        IntPtr at = WindowFromPoint(new NativePoint { X = x, Y = y });
+        return at != IntPtr.Zero && GetAncestor(at, 2) == hwnd; // GA_ROOT
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(NativePoint point);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    /// <summary>
     /// Cuts <paramref name="hole"/> (the window's own pixels) out of the child window <paramref name="hwnd"/>, so that
     /// the parent's drawing shows there; null gives the window all of itself back. The rest of the region reaches far
     /// past the window, so that it needs no update when the window grows.
