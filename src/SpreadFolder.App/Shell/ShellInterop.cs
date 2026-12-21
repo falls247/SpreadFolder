@@ -524,6 +524,31 @@ internal static class ShellInterop
         return new MonitorArea(work, scale);
     }
 
+    /// <summary>The whole monitor and its work area (physical pixels) of the monitor a window is mostly on.</summary>
+    public static unsafe (Rect Monitor, Rect Work)? GetWindowMonitor(IntPtr hwnd)
+    {
+        var monitor = PInvoke.MonitorFromWindow(new HWND(hwnd), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        var info = new MONITORINFO { cbSize = (uint)sizeof(MONITORINFO) };
+        if (!PInvoke.GetMonitorInfo(monitor, ref info))
+        {
+            return null;
+        }
+
+        static Rect Of(RECT r) => new(r.left, r.top, r.right - r.left, r.bottom - r.top);
+        return (Of(info.rcMonitor), Of(info.rcWork));
+    }
+
+    /// <summary>Moves and sizes a window (physical pixels) in one step, its frame recomputed; its state (maximized) stays.</summary>
+    public static void SetWindowBounds(IntPtr hwnd, Rect bounds) =>
+        PInvoke.SetWindowPos(
+            new HWND(hwnd),
+            HWND.Null,
+            (int)Math.Round(bounds.X),
+            (int)Math.Round(bounds.Y),
+            (int)Math.Round(bounds.Width),
+            (int)Math.Round(bounds.Height),
+            SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOOWNERZORDER | SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED);
+
     /// <summary>True when the rectangle (physical pixels) touches some monitor.</summary>
     public static bool IsOnAnyMonitor(Rect physical)
     {
@@ -739,6 +764,10 @@ internal static class ShellInterop
         y = point.Y;
         return ok;
     }
+
+    /// <summary>A mouse button is held down now, wherever the pointer is (over a web page too, which WPF does not see).</summary>
+    public static bool IsMouseButtonDown() =>
+        (PInvoke.GetAsyncKeyState(0x01) & 0x8000) != 0 || (PInvoke.GetAsyncKeyState(0x02) & 0x8000) != 0; // VK_LBUTTON, VK_RBUTTON
 
     public static void BringToFront(IntPtr hwnd)
     {

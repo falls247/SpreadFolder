@@ -48,9 +48,24 @@
 
       <!-- Sidebar (§10.1): its sections live in SidebarView. Hidden as a whole with the toggle at the
            left end of the tab row (ApplySidebarLayout). -->
-      <Border x:Name="SidebarPane" Grid.Column="0" Background="{DynamicResource Brush.Surface}">
+      <!-- Shown or hidden with a slide (MainWindow.SidebarOverlay.cs). While hidden, resting the pointer at the window's
+           left edge lays it over the panes, translucent (the overlay, #24): spanning all the columns with a width of its own. -->
+      <Border x:Name="SidebarPane" Grid.Column="0" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}">
+          <Border.RenderTransform>
+              <TranslateTransform x:Name="SidebarSlide" />
+          </Border.RenderTransform>
           <Grid>
               <views:SidebarView x:Name="Sidebar" />
+
+              <!-- the overlay's right edge changes its width (the splitter is hidden with the column) -->
+              <Thumb x:Name="OverlayGrip" HorizontalAlignment="Right" Width="5" Cursor="SizeWE" Visibility="Collapsed"
+                     ToolTip="ドラッグでサイドメニューの幅を変更" DragDelta="OnOverlayGripDelta" DragCompleted="OnOverlayGripCompleted">
+                  <Thumb.Template>
+                      <ControlTemplate TargetType="{x:Type Thumb}">
+                          <Border Background="Transparent" />
+                      </ControlTemplate>
+                  </Thumb.Template>
+              </Thumb>
 
               <!-- drop hint while dragging over the window: what a release does there (registration, or a move / copy
                    into the folder under the pointer). A band at the top, over クイック アクセス, so that the 登録フォルダ
@@ -81,7 +96,7 @@
         <!-- Sidebar toggle + tabs + settings (§5.1): one strip for every open tab (the row keeps its height without any tab) -->
         <Border Grid.Row="0" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
             <DockPanel Margin="8,0,8,0" MinHeight="38">
-                <Button DockPanel.Dock="Left" Style="{StaticResource Btn.Icon}" Content="&#xE90C;" ToolTip="サイドメニューを表示 / 隠す" AutomationProperties.Name="サイドメニューを表示 / 隠す"
+                <Button x:Name="SidebarToggle" DockPanel.Dock="Left" Style="{StaticResource Btn.Icon}" Content="&#xE90C;" ToolTip="サイドメニューを表示 / 隠す" AutomationProperties.Name="サイドメニューを表示 / 隠す"
                         Command="{Binding ToggleSidebarCommand}" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Content="&#xE713;" ToolTip="設定" AutomationProperties.Name="設定"
                         Command="{Binding OpenSettingsCommand}" VerticalAlignment="Center" />
@@ -478,7 +493,7 @@
                     Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.BorderStrong}" BorderThickness="1"
                     Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="10">
                 <TextBlock Foreground="{DynamicResource Brush.Text}" FontSize="12"
-                           Text="ペイン調整：矢印 選択 ／ Shift+矢印 伸ばす ／ Ctrl+矢印 仕切り ／ Delete 閉じる ／ = 均等 ／ 辺のつまみをドラッグ ／ Esc 終了" />
+                           Text="ペイン調整：矢印 選択 ／ Shift+矢印 伸ばす ／ Ctrl+矢印 仕切り ／ Delete 閉じる ／ = 均等 ／ 辺のつまみをドラッグ ／ ペインをドラッグで入れ替え ／ Esc 終了" />
             </Border>
 
             <!-- A tab dragged to the top of the panes: the layouts to drop it in (MainWindow.PaneDrag.cs draws them from PanePresets) -->

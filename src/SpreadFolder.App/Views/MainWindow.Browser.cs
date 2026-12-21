@@ -144,6 +144,7 @@ public partial class MainWindow
     private void HidePagesForDrag(bool hide)
     {
         hide |= _vm.IsPaneAdjusting; // ペイン調整モード draws over every pane until it ends (a drag that ends meanwhile does not show them)
+        hide |= _sidebarOverlay; // the overlay sidebar (#24) lies over the panes
         if (_pagesHiddenForDrag == hide)
         {
             return;
@@ -311,6 +312,7 @@ public partial class MainWindow
             Key.L => mods == ModifierKeys.Control,
             Key.D => mods == ModifierKeys.Alt,
             Key.F4 => mods == ModifierKeys.None,
+            Key.F11 => mods == ModifierKeys.None, // 全画面表示
             Key.Tab => (mods & ~ModifierKeys.Shift) == ModifierKeys.Control,
             >= Key.D1 and <= Key.D9 or >= Key.NumPad1 and <= Key.NumPad9 => mods == ModifierKeys.Control,
             Key.F1 or Key.OemQuestion or Key.Divide => true, // ShortcutHelpWindow.IsToggleKey decides

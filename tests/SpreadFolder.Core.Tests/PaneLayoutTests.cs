@@ -175,6 +175,23 @@ public class PaneLayoutTests
     }
 
     [Fact]
+    public void Swap_ExchangesTwoLeaves_KeepingEverySplitAndRatio()
+    {
+        var inner = new PaneSplit<string>(SplitAxis.Rows, 0.6, Leaf("b"), Leaf("c"));
+        var layout = new PaneLayout<string>(new PaneSplit<string>(SplitAxis.Columns, 0.3, Leaf("a"), inner));
+
+        var swapped = layout.Swap("a", "c");
+        Assert.Equal("(c | (b / a))", Shape(swapped.Root));
+        var root = (PaneSplit<string>)swapped.Root;
+        Assert.Equal(0.3, root.Ratio);
+        Assert.Equal(0.6, ((PaneSplit<string>)root.Second).Ratio);
+        Assert.Equal(["a", "b", "c"], layout.Panes); // immutable
+
+        Assert.Same(layout, layout.Swap("b", "b"));
+        Assert.Throws<ArgumentException>(() => layout.Swap("a", "x")); // not in the layout
+    }
+
+    [Fact]
     public void Arrange_LaysThePanesOutOnTheUnitSquareByTheRatios()
     {
         var layout = new PaneLayout<string>(new PaneSplit<string>(

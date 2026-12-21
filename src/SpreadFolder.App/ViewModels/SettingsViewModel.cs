@@ -203,6 +203,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _detailsCascadeOnNameColumn;
 
+    /// <summary>表示: 全画面表示のときにタスクバーを表示する (<see cref="AppSettings.FullScreenShowTaskbar"/>).</summary>
+    [ObservableProperty]
+    private bool _fullScreenShowTaskbar;
+
+    /// <summary>表示: 全画面表示 (<see cref="AppSettings.FullScreen"/>; F11 switches it too).</summary>
+    [ObservableProperty]
+    private bool _fullScreen;
+
     /// <summary>表示: カード表示でクロップする (<see cref="AppSettings.CropCardThumbnails"/>).</summary>
     [ObservableProperty]
     private bool _cropCardThumbnails;
@@ -288,6 +296,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _paneCloseClosesTab = settings.PaneCloseClosesTab;
         _detailsCascadeOnNameColumn = settings.DetailsCascadeOnNameColumn;
         _cropCardThumbnails = settings.CropCardThumbnails;
+        _fullScreen = settings.FullScreen;
+        _fullScreenShowTaskbar = settings.FullScreenShowTaskbar;
         _showCardPreviews = settings.ShowCardPreviews;
         _showSyncOverlays = settings.ShowSyncOverlays;
         _markdownPreview = settings.MarkdownPreview;
@@ -665,6 +675,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.MaxPanes = MaxPanes;
         settings.DetailsCascadeOnNameColumn = DetailsCascadeOnNameColumn;
         settings.CropCardThumbnails = CropCardThumbnails;
+        settings.FullScreen = FullScreen;
+        settings.FullScreenShowTaskbar = FullScreenShowTaskbar;
         settings.ShowCardPreviews = ShowCardPreviews;
         settings.ShowSyncOverlays = ShowSyncOverlays;
         settings.MarkdownPreview = MarkdownPreview;

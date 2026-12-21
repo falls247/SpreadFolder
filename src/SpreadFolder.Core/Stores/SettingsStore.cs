@@ -393,8 +393,17 @@ public sealed class AppSettings
     /// <summary>Width of the sidebar (DIP); kept while the sidebar is hidden.</summary>
     public double SidebarWidth { get; set; } = SidebarWidthDefault;
 
-    /// <summary>The whole sidebar is hidden (the toggle at the left end of the tab row).</summary>
+    /// <summary>
+    /// The whole sidebar is hidden (the toggle at the left end of the tab row). The state of the window that is not full
+    /// screen: in 全画面表示 the sidebar starts hidden and its toggle is not saved here.
+    /// </summary>
     public bool SidebarCollapsed { get; set; }
+
+    /// <summary>全画面表示 (F11, 設定 → 表示): the window fills the monitor without its title bar; kept across starts.</summary>
+    public bool FullScreen { get; set; }
+
+    /// <summary>全画面表示のときにタスクバーを表示する: full screen fills the work area (the taskbar stays) instead of the whole monitor (off, the default).</summary>
+    public bool FullScreenShowTaskbar { get; set; }
 
     /// <summary>
     /// The sidebar sections that are folded to their header (<see cref="SidebarSections"/> ids).

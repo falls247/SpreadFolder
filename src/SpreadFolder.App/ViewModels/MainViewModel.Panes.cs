@@ -1408,6 +1408,20 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
+    /// A pane dropped on another in the mode (#25): the two change places (<see cref="PaneLayout{T}.Swap"/>), an empty
+    /// pane as well; the dropped one becomes the active pane. The tabs on the strip follow the new reading order.
+    /// </summary>
+    public void SwapPanes(PaneViewModel dragged, PaneViewModel target)
+    {
+        if (_shownGroup is not { } group || ReferenceEquals(dragged, target) || !group.Layout.Contains(dragged) || !group.Layout.Contains(target))
+        {
+            return;
+        }
+
+        Reshape(dragged, group.Layout.Swap(dragged, target)); // SetGroupLayout re-arranges the group's tabs
+    }
+
+    /// <summary>
     /// Ctrl + an arrow in the mode: the line of the active pane's edge that way moves that way (the pane
     /// grows); at the layout's edge, the line of the other edge (the pane shrinks). Through <see cref="SetSplitRatio"/>.
     /// </summary>

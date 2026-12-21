@@ -1925,6 +1925,44 @@ public class SettingsStoreTests
     }
 
     [Fact]
+    public void FullScreen_DefaultsOff_RoundTrips_AndLeavesTheWindowsSidebarStateAlone()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("settings.json");
+        var store = new SettingsStore(file, FakeClock.Fixed());
+        store.Load();
+        Assert.False(store.Current.FullScreen);
+
+        store.Update(s => s.FullScreen = true);
+        store.Flush();
+        Assert.Contains("\"full_screen\": true", File.ReadAllText(file));
+
+        var reloaded = new SettingsStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.True(reloaded.Current.FullScreen);
+        Assert.False(reloaded.Current.SidebarCollapsed); // the sidebar of the window that is not full screen
+        Assert.True(reloaded.Current.Clone().FullScreen);
+    }
+
+    [Fact]
+    public void FullScreenShowTaskbar_DefaultsOff_RoundTrips()
+    {
+        using var tmp = new TempDir();
+        string file = tmp.Combine("settings.json");
+        var store = new SettingsStore(file, FakeClock.Fixed());
+        store.Load();
+        Assert.False(store.Current.FullScreenShowTaskbar); // the default hides the taskbar, as before the setting
+
+        store.Update(s => s.FullScreenShowTaskbar = true);
+        store.Flush();
+        Assert.Contains("\"full_screen_show_taskbar\": true", File.ReadAllText(file));
+
+        var reloaded = new SettingsStore(file, FakeClock.Fixed());
+        reloaded.Load();
+        Assert.True(reloaded.Current.FullScreenShowTaskbar);
+    }
+
+    [Fact]
     public void CropCardThumbnails_DefaultsOff_RoundTrips()
     {
         using var tmp = new TempDir();

@@ -19,6 +19,23 @@ public partial class MainWindow
 
     private EdgeDrag? _edgeDrag;
 
+    /// <summary>
+    /// A pane pressed in the mode (#25): which, where the press was (layer coordinates), and once it moved past
+    /// <see cref="EdgeClick"/> the marks of the drag (the pane's picture under the pointer, the frame on the pane it
+    /// would change places with). A release on another pane swaps the two; a release without moving activates it.
+    /// </summary>
+    private sealed class SwapDrag(PaneViewModel pane, Point start, Rect from)
+    {
+        public PaneViewModel Pane { get; } = pane;
+        public Point Start { get; } = start;
+        public Rect From { get; } = from;
+        public Border? Ghost { get; set; }
+        public Border? Target { get; set; }
+        public PaneViewModel? Over { get; set; }
+    }
+
+    private SwapDrag? _swapDrag;
+
     /// <summary>How close (DIP) to a line of another pane (or the area's edge) a dragged edge snaps to it.</summary>
     private const double EdgeSnap = 24;
 
@@ -33,6 +50,9 @@ public partial class MainWindow
         _vm.PropertyChanged += OnPaneAdjustVmChanged;
         PaneAdjustLayer.SizeChanged += (_, _) => QueuePaneAdjustMarks();
         PaneAdjustLayer.MouseLeftButtonDown += OnPaneAdjustLayerDown;
+        PaneAdjustLayer.MouseMove += OnPaneAdjustLayerMove;
+        PaneAdjustLayer.MouseLeftButtonUp += OnPaneAdjustLayerUp;
+        PaneAdjustLayer.LostMouseCapture += (_, _) => CancelSwapDrag();
         PaneAdjustLayer.MouseRightButtonUp += (_, e) => e.Handled = true; // no menu of the list under it
         PaneAdjustLayer.PreviewMouseWheel += (_, e) => e.Handled = true;
         Deactivated += (_, _) => _vm.EndPaneAdjust(); // another window: the mode does not wait behind it
@@ -55,6 +75,7 @@ public partial class MainWindow
     {
         bool on = _vm.IsPaneAdjusting;
         CancelEdgeDrag();
+        CancelSwapDrag();
         _cascade.CloseAll();
         PaneAdjustLayer.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         PaneAdjustHint.Visibility = PaneAdjustLayer.Visibility;
@@ -80,7 +101,7 @@ public partial class MainWindow
     /// <summary>Each pane on screen gets its frame (its colour; thicker for the active one), a close button at its top right and a grip on each edge that has a pane beyond it.</summary>
     private void LayOutPaneAdjustMarks()
     {
-        if (!_vm.IsPaneAdjusting || _edgeDrag is not null)
+        if (!_vm.IsPaneAdjusting || _edgeDrag is not null || _swapDrag is not null)
         {
             return;
         }
@@ -293,19 +314,174 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>A press on a pane (not on its button or grips) makes it the active pane.</summary>
+    /// <summary>The pane on screen under <paramref name="at"/> (layer coordinates), empty panes too.</summary>
+    private (PaneViewModel Pane, Rect Rect)? PaneOnLayerAt(Point at)
+    {
+        foreach (var (pane, view) in _shownViews)
+        {
+            var rect = RectOnLayer(view);
+            if (view.IsVisible && _vm.ShownLayout.Contains(pane) && rect.Contains(at))
+            {
+                return (pane, rect);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A press on a pane (not on its button or grips): a click makes it the active pane, a drag moves it onto another (<see cref="SwapDrag"/>).</summary>
     private void OnPaneAdjustLayerDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
         var at = e.GetPosition(PaneAdjustLayer);
-        foreach (var (pane, view) in _shownViews)
+        if (_edgeDrag is null && PaneOnLayerAt(at) is { } hit)
         {
-            if (view.IsVisible && RectOnLayer(view).Contains(at))
+            _swapDrag = new SwapDrag(hit.Pane, at, hit.Rect);
+            PaneAdjustLayer.CaptureMouse();
+        }
+    }
+
+    private void OnPaneAdjustLayerMove(object sender, MouseEventArgs e)
+    {
+        if (_swapDrag is not { } drag || !PaneAdjustLayer.IsMouseCaptured)
+        {
+            return;
+        }
+
+        var at = e.GetPosition(PaneAdjustLayer);
+        if (drag.Ghost is null)
+        {
+            if ((at - drag.Start).Length < EdgeClick)
             {
-                _vm.ActivatePane(pane);
                 return;
             }
+
+            BeginSwapMarks(drag);
         }
+
+        // the picture of the dragged pane follows the pointer, at the place it was pressed in it
+        Canvas.SetLeft(drag.Ghost, at.X - ((drag.Start.X - drag.From.X) * GhostScale));
+        Canvas.SetTop(drag.Ghost, at.Y - ((drag.Start.Y - drag.From.Y) * GhostScale));
+
+        var over = PaneOnLayerAt(at) is { } hit && !ReferenceEquals(hit.Pane, drag.Pane) ? hit : ((PaneViewModel, Rect)?)null;
+        drag.Over = over?.Item1;
+        if (over is { } target)
+        {
+            drag.Target!.Width = target.Item2.Width;
+            drag.Target.Height = target.Item2.Height;
+            Canvas.SetLeft(drag.Target, target.Item2.X);
+            Canvas.SetTop(drag.Target, target.Item2.Y);
+            drag.Target.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            drag.Target!.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>How big the picture of the dragged pane is, against the pane.</summary>
+    private const double GhostScale = 0.4;
+
+    /// <summary>The marks of a swap: the dragged pane dimmed with a dashed frame, its picture under the pointer, and the (hidden) frame of the target.</summary>
+    private void BeginSwapMarks(SwapDrag drag)
+    {
+        var source = new System.Windows.Shapes.Rectangle
+        {
+            Width = drag.From.Width,
+            Height = drag.From.Height,
+            StrokeThickness = 3,
+            StrokeDashArray = [4, 3],
+            Opacity = 0.9,
+            IsHitTestVisible = false,
+        };
+        source.SetResourceReference(Shape.StrokeProperty, "Brush.Accent");
+        source.SetResourceReference(Shape.FillProperty, "Brush.Surface");
+        Place(source, drag.From.X, drag.From.Y);
+
+        int slot = Math.Max(0, _vm.SlotOf(drag.Pane));
+        var title = new TextBlock
+        {
+            Text = _vm.IsEmptyPane(drag.Pane) ? "空のペイン" : drag.Pane.Title,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8),
+        };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
+        drag.Ghost = new Border
+        {
+            Width = Math.Max(80, drag.From.Width * GhostScale),
+            Height = Math.Max(48, drag.From.Height * GhostScale),
+            BorderThickness = new Thickness(2),
+            CornerRadius = new CornerRadius(6),
+            Opacity = 0.85,
+            IsHitTestVisible = false,
+            Child = title,
+        };
+        drag.Ghost.SetResourceReference(Border.BackgroundProperty, $"Brush.Pane{slot}");
+        drag.Ghost.SetResourceReference(Border.BorderBrushProperty, $"Brush.Pane{slot}Strong");
+
+        var label = new TextBlock
+        {
+            Text = "⇄ ここと入れ替え",
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Accent");
+        drag.Target = new Border
+        {
+            BorderThickness = new Thickness(4),
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed,
+            Child = label,
+        };
+        drag.Target.SetResourceReference(Border.BorderBrushProperty, "Brush.Accent");
+        drag.Target.SetResourceReference(Border.BackgroundProperty, "Brush.AccentSoft");
+        PaneAdjustLayer.Children.Add(drag.Target);
+        PaneAdjustLayer.Children.Add(drag.Ghost); // over the target's frame
+    }
+
+    private void OnPaneAdjustLayerUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_swapDrag is not { } drag)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _swapDrag = null;
+        PaneAdjustLayer.ReleaseMouseCapture(); // LostMouseCapture finds no drag: nothing to cancel
+        if (drag.Ghost is null)
+        {
+            _vm.ActivatePane(drag.Pane); // a click
+        }
+        else if (drag.Over is { } target)
+        {
+            _vm.SwapPanes(drag.Pane, target);
+        }
+
+        QueuePaneAdjustMarks(); // the marks of the drag go, the frames follow the panes
+    }
+
+    /// <summary>The swap ends without a change (Esc, the capture lost).</summary>
+    private void CancelSwapDrag()
+    {
+        if (_swapDrag is null)
+        {
+            return;
+        }
+
+        _swapDrag = null;
+        if (PaneAdjustLayer.IsMouseCaptured)
+        {
+            PaneAdjustLayer.ReleaseMouseCapture();
+        }
+
+        QueuePaneAdjustMarks();
     }
 
     /// <summary>
@@ -322,6 +498,16 @@ public partial class MainWindow
         }
 
         e.Handled = true;
+        if (_swapDrag is not null)
+        {
+            if (key == Key.Escape)
+            {
+                CancelSwapDrag();
+            }
+
+            return;
+        }
+
         if (_edgeDrag is not null)
         {
             if (key == Key.Escape)

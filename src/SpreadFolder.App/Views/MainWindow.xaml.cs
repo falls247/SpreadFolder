@@ -133,7 +133,15 @@ public partial class MainWindow : Window, IMainView, ICardHost
         vm.PaneLimitChanged += ResetSnapBar;
         vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.IsSidebarCollapsed))
+            if (e.PropertyName == nameof(MainViewModel.IsFullScreen))
+            {
+                ApplyFullScreen();
+            }
+            else if (e.PropertyName == nameof(MainViewModel.FullScreenShowsTaskbar))
+            {
+                ApplyFullScreenBounds(); // while full screen: the other area at once
+            }
+            else if (e.PropertyName == nameof(MainViewModel.IsSidebarCollapsed))
             {
                 ApplySidebarLayout();
                 _sidebarJustToggled = true;
@@ -306,6 +314,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         SizeChanged += (_, _) => QueuePlacementSave();
         StateChanged += (_, _) => QueuePlacementSave();
         SourceInitialized += (_, _) => ApplyPendingPlacement();
+        WireFullScreen(); // after the placement: a window saved full screen starts so
         Application.Current.Deactivated += (_, _) => _cascade.CloseAll();
 
         SourceInitialized += (_, _) => _theme.ApplyTitleBar(this);
@@ -764,7 +773,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
             Width = double.IsFinite(bounds.Width) ? Math.Round(bounds.Width) : 1280,
             Height = double.IsFinite(bounds.Height) ? Math.Round(bounds.Height) : 800,
             // Minimized: as it comes back from the taskbar.
-            Maximized = WindowState == WindowState.Maximized || (WindowState == WindowState.Minimized && native?.RestoresMaximized == true),
+            Maximized = _fullScreenApplied ? _fullScreenWasMaximized // full screen is maximized: saved as the window it leaves to
+                : WindowState == WindowState.Maximized || (WindowState == WindowState.Minimized && native?.RestoresMaximized == true),
             Normal = normal is { IsPlausible: true } ? normal : null,
         };
     }
@@ -832,6 +842,17 @@ public partial class MainWindow : Window, IMainView, ICardHost
         NoteInput();
         EndFollowLatestOnKey(e); // the key still does what it does
         CancelSlowRename(); // a key while the slow second click waits: no edit box under it
+        if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true; // 全画面表示, whatever has the focus (an edit box too)
+            if (!e.IsRepeat)
+            {
+                _vm.ToggleFullScreenCommand.Execute(null);
+            }
+
+            return;
+        }
+
         if (_vm.IsPaneAdjusting)
         {
             HandlePaneAdjustKey(e); // every key is the mode's (MainWindow.PaneAdjust.cs): Delete closes a pane, never deletes a file
@@ -1712,31 +1733,6 @@ public partial class MainWindow : Window, IMainView, ICardHost
     }
 
     /// <summary>
-    /// Shows the sidebar at its saved width, or hides it together with the splitter. The column's
-    /// minimum goes first: a width below the minimum is not applied, and a minimum left behind would
-    /// keep an empty strip where the sidebar was.
-    /// </summary>
-    private void ApplySidebarLayout()
-    {
-        _cascade.CloseAll(); // a list beside a sidebar row loses its row, the others move
-        bool collapsed = _vm.IsSidebarCollapsed;
-        if (collapsed)
-        {
-            SidebarColumn.MinWidth = 0;
-            SidebarColumn.Width = new GridLength(0);
-            HideDropHint();
-        }
-        else
-        {
-            SidebarColumn.MinWidth = AppSettings.SidebarWidthMin;
-            SidebarColumn.Width = new GridLength(AppSettings.ClampSidebarWidth(_vm.SidebarWidth));
-        }
-
-        SidebarPane.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        SidebarSplitter.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    /// <summary>
     /// A view mode button became the checked one. After a click the command sets the same value
     /// again, and when the view model changed first this is its own value coming back: both do
     /// nothing. What is left is a button checked from outside (UI Automation's "select"), which
@@ -2285,10 +2281,10 @@ public partial class MainWindow : Window, IMainView, ICardHost
         }
     }
 
-    /// <summary>Shows what a release does at the top of the sidebar (null hides it; never while the sidebar is hidden).</summary>
+    /// <summary>Shows what a release does at the top of the sidebar (null hides it; never while the sidebar is hidden, unless its overlay is out).</summary>
     private void ShowDropHint(string? text)
     {
-        if (text is null || _vm.IsSidebarCollapsed)
+        if (text is null || (_vm.IsSidebarCollapsed && !_sidebarOverlay))
         {
             DropHint.Visibility = Visibility.Collapsed;
             return;
