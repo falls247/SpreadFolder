@@ -3098,6 +3098,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
 
         _cascade.CloseAll(); // skipped while Explorer's menu or a drag is on (they close it when they end)
         EnsureOnScreen(this, hwnd, new Point(0, 0)); // the primary monitor holds (0, 0)
+        CheckFullScreenBounds(); // full screen: the setting's rectangle on the monitor it is on now (Windows maximized it again)
         var main = ShellInterop.GetWindowRect(hwnd);
         var ownerCenter = main is { } m ? new Point(m.Left + (m.Width / 2), m.Top + (m.Height / 2)) : new Point(0, 0);
         foreach (Window owned in OwnedWindows)
