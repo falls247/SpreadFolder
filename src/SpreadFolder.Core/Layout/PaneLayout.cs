@@ -130,6 +130,31 @@ public sealed partial class PaneLayout<T>
     }
 
     /// <summary>
+    /// The same layout with <paramref name="a"/> and <paramref name="b"/> in each other's place (same splits, same
+    /// ratios: only the two leaves change). Both must be in the layout; the same pane twice gives this layout.
+    /// </summary>
+    public PaneLayout<T> Swap(T a, T b)
+    {
+        RequireContains(a, nameof(a));
+        RequireContains(b, nameof(b));
+        if (ReferenceEquals(a, b))
+        {
+            return this;
+        }
+
+        // not Rebuild: it stops at the first node it replaces, and both leaves change here
+        PaneNode<T> Exchange(PaneNode<T> node) => node switch
+        {
+            PaneLeaf<T> leaf when ReferenceEquals(leaf.Pane, a) => new PaneLeaf<T>(b),
+            PaneLeaf<T> leaf when ReferenceEquals(leaf.Pane, b) => new PaneLeaf<T>(a),
+            PaneSplit<T> split => new PaneSplit<T>(split.Axis, split.Ratio, Exchange(split.First), Exchange(split.Second)),
+            _ => node,
+        };
+
+        return new(Exchange(Root));
+    }
+
+    /// <summary>
     /// Where each pane is when the layout fills the unit square (0–1 both ways) by its ratios, the
     /// splitters ignored; in reading order (<see cref="Panes"/>).
     /// </summary>

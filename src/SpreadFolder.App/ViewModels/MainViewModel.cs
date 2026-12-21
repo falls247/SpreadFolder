@@ -271,7 +271,9 @@ public sealed partial class MainViewModel : ObservableObject
         var settings = services.Stores.Settings.Current;
         Message.Placement = MessagePlacements.FromSetting(settings.MessagePosition); // before any message (startup warnings too)
         _sidebarWidth = settings.SidebarWidth;
-        _isSidebarCollapsed = settings.SidebarCollapsed;
+        _isFullScreen = settings.FullScreen;
+        _fullScreenShowsTaskbar = settings.FullScreenShowTaskbar;
+        _isSidebarCollapsed = settings.SidebarCollapsed || settings.FullScreen; // full screen starts without the sidebar
         _lastDetails = new(DetailsColumnRules.Normalize(settings.DetailsColumns), DetailsColumnRules.NormalizeKey(settings.DetailsWidenedColumn));
         _detailsColumnOrder = DetailsColumnRules.NormalizeOrder(settings.DetailsColumnOrder);
         _detailsExtraColumns = DetailsPropertyColumns.NormalizeShown(settings.DetailsExtraColumns);
@@ -2116,7 +2118,32 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnIsSidebarCollapsedChanged(bool value)
     {
         View?.CloseCascade(); // the rows are gone, or everything right of the sidebar moves
-        _services.Stores.Settings.Update(s => s.SidebarCollapsed = value);
+        if (!IsFullScreen)
+        {
+            _services.Stores.Settings.Update(s => s.SidebarCollapsed = value); // full screen's own toggle is not kept
+        }
+    }
+
+    /// <summary>
+    /// 全画面表示 (F11, 設定 → 表示; MainWindow.ApplyFullScreen draws it). Entering it hides the sidebar; leaving it
+    /// brings back the sidebar of the window as it was (<see cref="AppSettings.SidebarCollapsed"/>). The sidebar's width
+    /// is kept apart (<see cref="SidebarWidth"/>): the toggle and the overlay show it at that width.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isFullScreen;
+
+    /// <summary>全画面表示のときにタスクバーを表示する (<see cref="AppSettings.FullScreenShowTaskbar"/>): full screen fills the work area; MainWindow re-applies it at once while full screen.</summary>
+    [ObservableProperty]
+    private bool _fullScreenShowsTaskbar;
+
+    [RelayCommand]
+    private void ToggleFullScreen() => IsFullScreen = !IsFullScreen;
+
+    partial void OnIsFullScreenChanged(bool value)
+    {
+        View?.CloseCascade();
+        _services.Stores.Settings.Update(s => s.FullScreen = value);
+        IsSidebarCollapsed = value || Settings.SidebarCollapsed;
     }
 
     // ---- card order: sort modes, filter and drag & drop -------------------------------------
@@ -5050,6 +5077,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         _services.Stores.Settings.Update(vm.ApplyTo);
         var after = Settings;
+        FullScreenShowsTaskbar = after.FullScreenShowTaskbar; // before IsFullScreen: entering it uses the area
+        IsFullScreen = after.FullScreen;
         CropCardThumbnails = after.CropCardThumbnails;
         ShowCardPreviews = after.ShowCardPreviews;
         CardViewModel.OpensOnDoubleClick = after.OpenOnDoubleClick;

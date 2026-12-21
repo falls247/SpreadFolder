@@ -156,3 +156,5 @@ NetApiBufferFree
 SHEmptyRecycleBin
 GetWindowPlacement
 SetWindowPlacement
+GetAsyncKeyState
+MonitorFromWindow

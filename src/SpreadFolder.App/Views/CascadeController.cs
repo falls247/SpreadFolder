@@ -202,6 +202,9 @@ public sealed class CascadeController
     /// </summary>
     public bool IsOpen => _levels.Count > 0 || _preview is not null;
 
+    /// <summary>The pointer is over a list, the preview or the card / row they opened from (the overlay sidebar stays open meanwhile, #24).</summary>
+    public bool IsPointerOverLists => IsOpen && IsPointerInside();
+
     /// <summary>A menu of the app or Explorer's menu is open (the cascade is frozen meanwhile).</summary>
     public bool IsMenuOpen => _menuOpen || _nativeMenu;
 

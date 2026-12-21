@@ -23,8 +23,8 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         _vm = vm;
         DataContext = vm;
-        _tabs = [TabView, TabActions, TabFolders, TabPanes, TabHistory, TabData];
-        _pages = [PageView, PageActions, PageFolders, PagePanes, PageHistory, PageData];
+        _tabs = [TabView, TabCards, TabPreview, TabActions, TabFolders, TabPanes, TabHistory, TabData];
+        _pages = [PageView, PageCards, PagePreview, PageActions, PageFolders, PagePanes, PageHistory, PageData];
         ShowPage(s_lastPage);
         PreviewKeyDown += OnWindowKeyDown;
         ContentRendered += (_, _) => FixHeight();
@@ -136,27 +136,42 @@ public partial class SettingsWindow : Window
         }
 
         // The invalid field may be on another tab: show it, with its text selected.
-        (int page, TextBox box)? field = _vm.ErrorField switch
+        TextBox? box = _vm.ErrorField switch
         {
-            nameof(SettingsViewModel.CascadeNameLinesText) => (0, NameLinesBox),
-            nameof(SettingsViewModel.ShortTabCharsText) => (0, ShortTabCharsBox),
-            nameof(SettingsViewModel.CascadeDelayMsText) => (1, CascadeDelayBox),
-            nameof(SettingsViewModel.FlyoutDelayMsText) => (1, FlyoutDelayBox),
-            nameof(SettingsViewModel.PreviewDelayMsText) => (1, PreviewDelayBox),
-            nameof(SettingsViewModel.MaxPanesText) => (3, MaxPanesBox),
-            nameof(SettingsViewModel.AutoRefreshSecondsText) => (2, IntervalBox),
-            nameof(SettingsViewModel.RecentLimitText) => (4, RecentBox),
-            nameof(SettingsViewModel.FrequentLimitText) => (4, FrequentBox),
-            nameof(SettingsViewModel.ThumbCacheMbText) => (5, CacheBox),
-            nameof(SettingsViewModel.ThumbMemoryMbText) => (5, MemoryBox),
-            nameof(SettingsViewModel.HiddenTabsMemoryMbText) => (5, HiddenBox),
+            nameof(SettingsViewModel.CascadeNameLinesText) => NameLinesBox,
+            nameof(SettingsViewModel.ShortTabCharsText) => ShortTabCharsBox,
+            nameof(SettingsViewModel.CascadeDelayMsText) => CascadeDelayBox,
+            nameof(SettingsViewModel.FlyoutDelayMsText) => FlyoutDelayBox,
+            nameof(SettingsViewModel.PreviewDelayMsText) => PreviewDelayBox,
+            nameof(SettingsViewModel.MaxPanesText) => MaxPanesBox,
+            nameof(SettingsViewModel.AutoRefreshSecondsText) => IntervalBox,
+            nameof(SettingsViewModel.RecentLimitText) => RecentBox,
+            nameof(SettingsViewModel.FrequentLimitText) => FrequentBox,
+            nameof(SettingsViewModel.ThumbCacheMbText) => CacheBox,
+            nameof(SettingsViewModel.ThumbMemoryMbText) => MemoryBox,
+            nameof(SettingsViewModel.HiddenTabsMemoryMbText) => HiddenBox,
             _ => null,
         };
-        if (field is { } f)
+        if (box is not null && PageOf(box) is int page)
         {
-            ShowPage(f.page);
-            f.box.Focus();
-            f.box.SelectAll();
+            ShowPage(page);
+            box.Focus();
+            box.SelectAll();
         }
+    }
+
+    /// <summary>The page <paramref name="element"/> is on (by its parents), null when none.</summary>
+    private int? PageOf(DependencyObject element)
+    {
+        for (DependencyObject? node = element; node is not null; node = LogicalTreeHelper.GetParent(node))
+        {
+            int index = Array.IndexOf(_pages, node);
+            if (index >= 0)
+            {
+                return index;
+            }
+        }
+
+        return null;
     }
 }
