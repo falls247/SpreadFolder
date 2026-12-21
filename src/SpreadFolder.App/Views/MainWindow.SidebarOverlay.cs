@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using SpreadFolder.Core.Layout;
@@ -184,16 +185,21 @@ public partial class MainWindow
 
     private void OnRevealTick()
     {
+        // Not only while active (#32): over the window itself an inactive window opens it too, without taking the focus
+        // (as the cascade's hover); a click in it activates the window.
+        bool hasPointer = ShellInterop.TryGetCursorPos(out int x, out int y) && PresentationSource.FromVisual(this) is not null;
+        bool onWindow = hasPointer && ShellInterop.IsPointOnWindow(new WindowInteropHelper(this).Handle, x, y);
         bool allowed = _vm.IsSidebarCollapsed && IsVisible && WindowState != WindowState.Minimized && IsEnabled
-            && (IsActive || _cascade.IsOpen) && !_vm.IsPaneAdjusting;
+            && !_vm.IsPaneAdjusting && _reveal.InUse(IsActive, _cascade.IsOpen, onWindow);
         bool inZone = false;
         bool over = false;
-        if (allowed && ShellInterop.TryGetCursorPos(out int x, out int y) && PresentationSource.FromVisual(this) is not null)
+        if (allowed && hasPointer)
         {
             Point p = PointFromScreen(new Point(x, y));
             double toggleLeft = SidebarToggle.IsVisible ? SidebarToggle.TranslatePoint(default, this).X : 8;
-            inZone = SidebarAutoReveal.IsInRevealZone(p.X, p.Y, ActualHeight, toggleLeft) && Mouse.Captured is null;
-            over = _sidebarOverlay && (SidebarPane.IsMouseOver || IsOverOverlay(p)) || _cascade.IsPointerOverLists;
+            // onWindow: another app's window over the band or the overlay does not count
+            inZone = onWindow && SidebarAutoReveal.IsInRevealZone(p.X, p.Y, ActualHeight, toggleLeft) && Mouse.Captured is null;
+            over = _sidebarOverlay && onWindow && (SidebarPane.IsMouseOver || IsOverOverlay(p)) || _cascade.IsPointerOverLists;
         }
 
         bool busy = _cascade.IsMenuOpen || _cascade.IsPreviewHeld || OverlayGrip.IsDragging
