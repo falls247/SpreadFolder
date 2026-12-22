@@ -68,6 +68,14 @@ public partial class MainWindow
 
         Sidebar.HideBookmarksDropTargets();
 
+        // Elsewhere on the overlay sidebar: the panes under it are not seen, so none of them takes the tab.
+        if (screen is { } overOverlay && _sidebarOverlay && IsOverOverlay(PointFromScreen(overOverlay)))
+        {
+            MarkDropView(null);
+            ShowSnapBar(false);
+            return false;
+        }
+
         // Over the panes the pages on screen are hidden: WPF cannot draw the snap bar, the marks or the dragged
         // picture over a WebView2 (a window of its own). A browser tab is dragged as any other.
         HidePagesForDrag(screen is { } here && (SnapWanted(here) || IsInPaneArea(here)));

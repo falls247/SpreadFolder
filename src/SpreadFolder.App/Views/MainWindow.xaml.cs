@@ -2082,7 +2082,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
     /// ignored and counted, as in a drop from Explorer). Over the 登録ファイル section its files are (folders ignored).
     /// </summary>
     private bool RegistersOwnDrag(DragEventArgs e) =>
-        FileDragOut.Current is { IntoFolders: true } && (IsInRegisteredArea(e.OriginalSource) || IsInFilesArea(e.OriginalSource));
+        FileDragOut.Current is { } own && (own.IntoFolders && (IsInRegisteredArea(e.OriginalSource) || IsInFilesArea(e.OriginalSource))
+            || own.FromAddressBar && IsInRegisteredArea(e.OriginalSource));
 
     /// <summary>The element is part of the tab strip (a tab header there is a drop target, Issue #19).</summary>
     private bool IsInTabStrip(DependencyObject element)
@@ -3647,6 +3648,9 @@ public partial class MainWindow : Window, IMainView, ICardHost
     /// </summary>
     private bool _crumbQuiet;
 
+    /// <summary>The crumb the left button went down on, and where: moved far enough, that is a drag of its folder.</summary>
+    private (BreadcrumbItem Crumb, Point At)? _crumbPress;
+
     private void OnCrumbMouseEnter(object sender, MouseEventArgs e)
     {
         if (!_crumbQuiet && sender is FrameworkElement { DataContext: BreadcrumbItem crumb } element)
@@ -3658,6 +3662,11 @@ public partial class MainWindow : Window, IMainView, ICardHost
     /// <summary>A move without a button held: arms the crumb again after everything was closed under it.</summary>
     private void OnCrumbMouseMove(object sender, MouseEventArgs e)
     {
+        if (TryDragCrumb(sender, e))
+        {
+            return;
+        }
+
         if (!_crumbQuiet
             && e.LeftButton == MouseButtonState.Released
             && e.RightButton == MouseButtonState.Released
@@ -3676,6 +3685,58 @@ public partial class MainWindow : Window, IMainView, ICardHost
         }
     }
 
+    /// <summary>
+    /// A pressed crumb moved past the drag distance: its folder is dragged (the button loses the capture, so no click).
+    /// Released on the 登録フォルダ section it is registered; on an empty pane it opens there; another app gets the folder
+    /// (Copy | Link, never Move). False while it is no drag; crumbs that name no real folder never are.
+    /// </summary>
+    private bool TryDragCrumb(object sender, MouseEventArgs e)
+    {
+        if (_crumbPress is not { } press)
+        {
+            return false;
+        }
+
+        if (e.LeftButton != MouseButtonState.Pressed
+            || sender is not FrameworkElement { DataContext: BreadcrumbItem crumb } || !ReferenceEquals(crumb, press.Crumb))
+        {
+            _crumbPress = null;
+            return false;
+        }
+
+        Vector moved = e.GetPosition(this) - press.At;
+        if (!FileDrag.IsDragGesture(moved.X, moved.Y, SystemParameters.MinimumHorizontalDragDistance, SystemParameters.MinimumVerticalDragDistance))
+        {
+            return false;
+        }
+
+        _crumbPress = null;
+        if (crumb.ToolTip is not { } path || NetworkPaths.IsVirtual(path) || !FileDragOut.CanDrag(path)
+            || FileDragOut.CreateData([path], reorder: false) is not { } data)
+        {
+            return false;
+        }
+
+        var drag = new OutgoingDrag(data, [path], moveAllowed: false, intoFolders: false) { FromAddressBar = true };
+        _cascade.BeginDrag();
+        HidePagesForDrag(true);
+        try
+        {
+            FileDragOut.Run(this, drag, "address bar"); // the window outlives the crumbs
+        }
+        finally
+        {
+            HidePagesForDrag(false);
+            _cascade.EndDrag();
+            SetDropMark(null);
+            MarkDropView(null);
+            HideDropHint();
+        }
+
+        _vm.FinishDrag(drag);
+        return true;
+    }
+
     /// <summary>The element under the pointer belongs to a crumb (its template inherits the crumb as DataContext).</summary>
     private static bool IsOverCrumb(object? source) =>
         source is FrameworkElement { DataContext: BreadcrumbItem } or FrameworkContentElement { DataContext: BreadcrumbItem };
@@ -3683,6 +3744,9 @@ public partial class MainWindow : Window, IMainView, ICardHost
     private void OnCrumbMouseDown(object sender, MouseButtonEventArgs e)
     {
         _crumbQuiet = true;
+        _crumbPress = e.ChangedButton == MouseButton.Left && sender is FrameworkElement { DataContext: BreadcrumbItem crumb }
+            ? (crumb, e.GetPosition(this))
+            : null;
         _cascade.CloseAll(); // the click navigates (on the last crumb it does nothing): the list goes either way
     }
 
