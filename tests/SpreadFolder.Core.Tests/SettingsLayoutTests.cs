@@ -20,7 +20,7 @@ public class SettingsLayoutTests
         ["PagePreview"] = ["IsPreviewSmall", "IsPreviewMedium", "IsPreviewLarge", "IsPreviewExtraLarge", "IsPreviewFree", "MarkdownPreview", "VideoPreview", "ArchiveBrowse"],
         ["PageActions"] = ["OpenOnDoubleClick", "OpenWebPagesInApp", "AddressWebSearch", "IsSearchGoogle", "IsSearchBing", "IsSearchYahoo", "ConfirmExecutables", "IsItemMenuApp", "IsItemMenuWindows", "OpenExplorerInNewTab"],
         ["PageFolders"] = ["ShowHidden", "ShowDotItems", "IsSearchFolderOnly", "IsSearchRecursive", "IsAutoRefreshOff", "IsAutoRefreshInterval"],
-        ["PagePanes"] = ["AllowDuplicateTabs", "AutoShortenTabs", "PaneCloseClosesTab", "PaneAutoRecord", "PaneReuseOpenTabs"],
+        ["PagePanes"] = ["AllowDuplicateTabs", "AutoShortenTabs", "PaneCloseClosesTab", "ShowPaneLabel", "IsPaneLabelName", "IsPaneLabelPath", "IsPaneLabelTop", "IsPaneLabelBottom", "PaneAutoRecord", "PaneReuseOpenTabs"],
         ["PageHistory"] = ["IncludeWindowsRecent", "AddToWindowsRecent"],
         ["PageData"] = ["StartAtLogin", "KeepRunningOnClose"],
     };

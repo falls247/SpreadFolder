@@ -1,0 +1,52 @@
+<UserControl x:Class="SpreadFolder.Views.CrumbTrail"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:SpreadFolder.Views"
+             xmlns:vm="clr-namespace:SpreadFolder.ViewModels"
+             x:Name="Root" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Center">
+    <!-- The crumbs of a path: in the toolbar's address bar and in each pane's own (#34). See CrumbTrail.xaml.cs -->
+    <!-- the "…" lies over the room TrailPanel keeps free at the start while it leaves crumbs out -->
+    <Grid>
+        <ItemsControl x:Name="CrumbItems" ItemsSource="{Binding Crumbs, ElementName=Root}" ClipToBounds="True" Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <views:TrailPanel LeadWidth="20" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:BreadcrumbItem}">
+                    <!-- a DockPanel, not a StackPanel: the button gets the width that is left, so a
+                         last crumb too long for the bar trims its name (TrailPanel measures it narrower) -->
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Separator}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}" />
+                        <!-- resting on it lists its subfolders under it (the cascade: BreadcrumbItem is an anchor) -->
+                        <Button x:Name="CrumbButton" Style="{StaticResource Btn.Crumb}" Padding="4,3" ToolTip="{Binding ToolTip}"
+                                Command="{Binding DataContext.NavigateCrumbCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                CommandParameter="{Binding}"
+                                MouseEnter="OnEnter" MouseMove="OnMove" MouseLeave="OnLeave"
+                                PreviewMouseDown="OnPress">
+                            <TextBlock x:Name="CrumbText" Text="{Binding Text}" TextTrimming="CharacterEllipsis" MaxWidth="320" />
+                        </Button>
+                    </DockPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsLast}" Value="True">
+                            <Setter TargetName="CrumbText" Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                        <!-- the list under it is showing: highlighted as under the pointer, and no tooltip over the list -->
+                        <DataTrigger Binding="{Binding IsHoverHeld}" Value="True">
+                            <Setter TargetName="CrumbButton" Property="Background" Value="{DynamicResource Brush.Surface3}" />
+                            <Setter TargetName="CrumbButton" Property="ToolTipService.IsEnabled" Value="False" />
+                        </DataTrigger>
+                        <!-- a drag would drop into this folder (IsMouseOver does not follow a drag) -->
+                        <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                            <Setter TargetName="CrumbButton" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="…" Margin="6,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Muted}"
+                   ToolTip="{Binding FullPath, ElementName=Root}"
+                   Visibility="{Binding (views:TrailPanel.IsTrimmed), ElementName=CrumbItems, Converter={StaticResource BoolToVis}}" />
+    </Grid>
+</UserControl>

@@ -154,7 +154,6 @@ public partial class MainWindow : Window, IMainView, ICardHost
             {
                 MarkActivePane();
                 EndAddressEdit(); // the path in the box is the other pane's
-                WatchCrumbs(vm.ActivePane); // the other pane's crumbs replace these
 
                 // Another tab or pane: its kept selection was not picked just now, so the first click there
                 // selects anew (no edit box for a click that only comes back to it).
@@ -164,7 +163,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         };
         BuildPanes();
         WirePaneAdjust();
-        WatchCrumbs(vm.ActivePane);
+        WireCrumbs(Trail);
         WatchSelection(vm.ActivePane);
 
         // A closed tab's kept views go with it, not at the next change of the screen (they hold its cards).
@@ -1153,7 +1152,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         // A press anywhere else commits the name being edited (first: the branches below may handle
         // the press). The items have no focus to take, so a lost focus alone would not end it.
         _rename.CommitIfOutside(e.OriginalSource);
-        if (IsAddressEditing && !RenameEditor.IsWithin(e.OriginalSource as DependencyObject, AddressEdit))
+        if (IsAddressEditing && !RenameEditor.IsWithin(e.OriginalSource as DependencyObject, Address.Box))
         {
             EndAddressEdit();
         }
@@ -2100,7 +2099,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
     }
 
     /// <summary>
-    /// The element under the pointer is in the address bar. Its folder names take drops
+    /// The element under the pointer is in an address bar (the toolbar's, a pane's own: #34). Its folder names take drops
     /// (<see cref="FolderTargetAt"/>); the rest of it (separators, 「…」, the room after the crumbs,
     /// the edit box) is no registration either, or the hint would flicker while a drag crosses the crumbs.
     /// </summary>
@@ -2108,7 +2107,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
     {
         for (var node = originalSource as DependencyObject; node is not null; node = ParentOf(node))
         {
-            if (ReferenceEquals(node, AddressBar))
+            if (ReferenceEquals(node, AddressBar) || node is Border { TemplatedParent: null, Name: nameof(PaneView.AddressFrame) })
             {
                 return true;
             }
@@ -2186,10 +2185,13 @@ public partial class MainWindow : Window, IMainView, ICardHost
                     return FolderCard(card);
                 case DetailsRowView { ViewModel: { } row }:
                     return FolderCard(row);
-                case PaneView view when pane is not null && IsInItemsHost(view, originalSource as DependencyObject):
+                case PaneView view when pane is not null && (IsInItemsHost(view, originalSource as DependencyObject)
+                    || (!pane.IsBrowserTab && !IsAddressEditing && IsInside(view.NameBar, originalSource as DependencyObject))):
                     return ShownFolderTarget();
                 case GridSplitter splitter when _splitOf.ContainsKey(splitter):
                     return RefusedInFolder(); // between two panes: no registration, no transfer
+                case Button { DataContext: BreadcrumbItem { IsLast: true } } when pane is not null:
+                    break; // the last crumb of a pane's own bar: that pane's folder, below
                 case Button { DataContext: BreadcrumbItem crumb }:
                     // a folder of the address bar (not a fixed tab's list or （不明）); the last one is the shown folder (FolderDropOf)
                     return crumb.ToolTip is { } path && PathTools.IsFullyQualified(path) && !NetworkPaths.IsVirtual(path) ? new FolderTarget(path, crumb) : null;
@@ -3405,7 +3407,16 @@ public partial class MainWindow : Window, IMainView, ICardHost
     // ---- the address bar ------------------------------------------------------------------------
 
     /// <summary>The address bar shows its edit box (the path, to type over or copy).</summary>
-    private bool IsAddressEditing => AddressEdit.Visibility == Visibility.Visible;
+    private bool IsAddressEditing => Address.Box.Visibility == Visibility.Visible;
+
+    /// <summary>
+    /// The address bar being edited, or edited last: the toolbar's, or a pane's own (#34, <see cref="PaneView.OwnAddress"/>).
+    /// One edit at a time, with one set of rules (Enter, Esc, a press elsewhere, …).
+    /// </summary>
+    private (Border Frame, FrameworkElement Shown, TextBox Box) Address => _paneAddress?.OwnAddress ?? (AddressBar, Crumbs, AddressEdit);
+
+    /// <summary>The pane view whose own bar <see cref="Address"/> is (null: the toolbar's).</summary>
+    private PaneView? _paneAddress;
 
     /// <summary>The tab whose path the edit box holds: when it moves, the edit ends.</summary>
     private PaneViewModel? _addressTab;
@@ -3436,8 +3447,9 @@ public partial class MainWindow : Window, IMainView, ICardHost
     /// Opens the address bar's edit box with the shown folder's path, all of it selected: typing
     /// replaces it, Ctrl+C (or the box's menu) copies it. At a top list, with no tab or in an empty pane
     /// the box starts empty (a typed folder opens in a folder tab: MainViewModel.GoToAddressAsync).
+    /// <paramref name="own"/>: in the bar of that pane (the active one: the press made it so), not the toolbar's.
     /// </summary>
-    private void BeginAddressEdit()
+    private void BeginAddressEdit(PaneView? own = null)
     {
         if (_rename.IsOpen || ActiveList.IsMarqueeRunning)
         {
@@ -3445,25 +3457,31 @@ public partial class MainWindow : Window, IMainView, ICardHost
         }
 
         EndSearch();
+        if (!ReferenceEquals(own, _paneAddress))
+        {
+            EndAddressEdit(); // the other bar's
+            _paneAddress = own;
+        }
+
         _cascade.SetEditing(true); // no hover opens a list over the items, and Esc reaches the box
         if (!IsAddressEditing)
         {
             _addressSession++;
             _addressTab = _vm.ActivePane;
             _addressTab.PropertyChanged += OnAddressTabChanged;
-            AddressEdit.Text = (_addressTab.IsBrowserTab ? _addressTab.Url : _addressTab.CurrentFolderPath) ?? string.Empty; // a browser tab: its page
+            Address.Box.Text = (_addressTab.IsBrowserTab ? _addressTab.Url : _addressTab.CurrentFolderPath) ?? string.Empty; // a browser tab: its page
 
             // The count beside the bar keeps its width while the box is open: a load or a selection
             // that changes the count would otherwise resize the box, and every new layout of the box
             // is news for the IME (TSF), whose answer lays out the whole window under its lock.
             CountPanel.Width = CountPanel.ActualWidth;
-            AddressEdit.Visibility = Visibility.Visible;
-            Crumbs.Visibility = Visibility.Hidden;
-            AddressBar.SetResourceReference(Border.BorderBrushProperty, "Brush.Accent");
+            Address.Box.Visibility = Visibility.Visible;
+            Address.Shown.Visibility = Visibility.Hidden;
+            Address.Frame.SetResourceReference(Border.BorderBrushProperty, "Brush.Accent");
         }
 
-        AddressEdit.Focus();
-        AddressEdit.SelectAll();
+        Address.Box.Focus();
+        Address.Box.SelectAll();
     }
 
     /// <summary>Closes the edit box (what was typed is dropped); the keys go back to the list.</summary>
@@ -3484,15 +3502,15 @@ public partial class MainWindow : Window, IMainView, ICardHost
                 _addressTab = null;
             }
 
-            if (AddressEdit.IsKeyboardFocusWithin && IsActive)
+            if (Address.Box.IsKeyboardFocusWithin && IsActive)
             {
                 RenameEditor.FocusWindowItself(this); // Backspace, Delete, Ctrl+C act on the list again
             }
 
-            AddressEdit.Visibility = Visibility.Collapsed; // out of the layout: no layout news for the IME (see MainWindow.xaml)
-            Crumbs.Visibility = Visibility.Visible;
+            Address.Box.Visibility = Visibility.Collapsed; // out of the layout: no layout news for the IME (see MainWindow.xaml)
+            Address.Shown.Visibility = Visibility.Visible;
             CountPanel.ClearValue(WidthProperty);
-            AddressBar.SetResourceReference(Border.BorderBrushProperty, "Brush.Border");
+            Address.Frame.SetResourceReference(Border.BorderBrushProperty, "Brush.Border");
             _cascade.SetEditing(_rename.IsOpen);
         }
         finally
@@ -3518,7 +3536,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
                 e.Handled = true;
                 if (!e.IsRepeat && _addressCommittingSession != _addressSession)
                 {
-                    _ = CommitAddressAsync(AddressEdit.Text);
+                    _ = CommitAddressAsync(Address.Box.Text);
                 }
 
                 break;
@@ -3541,14 +3559,14 @@ public partial class MainWindow : Window, IMainView, ICardHost
     /// </summary>
     private void ToggleAddressWslPath()
     {
-        if (WslPath.Toggle(AddressEdit.Text) is not { } other)
+        if (WslPath.Toggle(Address.Box.Text) is not { } other)
         {
             _vm.Message.Info("WSL のパスに変換できません（ドライブ文字のパス・WSL のフォルダ・/mnt/ドライブ/… だけ）。");
             return;
         }
 
-        AddressEdit.Text = other;
-        AddressEdit.SelectAll();
+        Address.Box.Text = other;
+        Address.Box.SelectAll();
         if (ShellActions.CopyPath(other))
         {
             _vm.Message.Success(other.StartsWith('/') ? "WSL のパスに変換してコピーしました。" : "Windows のパスに戻してコピーしました。");
@@ -3596,8 +3614,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
         }
         else
         {
-            AddressEdit.Focus();
-            AddressEdit.SelectAll();
+            Address.Box.Focus();
+            Address.Box.SelectAll();
         }
     }
 
@@ -3608,7 +3626,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
             return;
         }
 
-        if (e.NewFocus is DependencyObject next && (RenameEditor.IsWithin(next, AddressEdit) || RenameEditor.IsInContextMenu(next)))
+        if (e.NewFocus is DependencyObject next && (RenameEditor.IsWithin(next, Address.Box) || RenameEditor.IsInContextMenu(next)))
         {
             return; // the box's own parts, or its menu (切り取り / コピー / 貼り付け): focus comes back
         }
@@ -3628,12 +3646,6 @@ public partial class MainWindow : Window, IMainView, ICardHost
     /// navigates, and the new crumb that comes under the still pointer raises a MouseEnter.
     /// </summary>
     private bool _crumbQuiet;
-
-    /// <summary>The tab whose crumbs are watched (<see cref="WatchCrumbs"/>).</summary>
-    private PaneViewModel? _crumbTab;
-
-    /// <summary>The crumbs last shown: when they are replaced, each is an anchor that went away.</summary>
-    private IReadOnlyList<BreadcrumbItem> _crumbs = [];
 
     private void OnCrumbMouseEnter(object sender, MouseEventArgs e)
     {
@@ -3674,39 +3686,14 @@ public partial class MainWindow : Window, IMainView, ICardHost
         _cascade.CloseAll(); // the click navigates (on the last crumb it does nothing): the list goes either way
     }
 
-    /// <summary>
-    /// Follows the crumbs of the shown tab. They are rebuilt without input (the path changes, the tab
-    /// changes), and an element that goes away raises no MouseLeave: the list under it, or a hover
-    /// waiting to open it, is called off here instead.
-    /// </summary>
-    private void WatchCrumbs(PaneViewModel tab)
+    /// <summary>The crumbs of an address bar (the toolbar's, a pane's own: #34) as cascade anchors.</summary>
+    private void WireCrumbs(CrumbTrail trail)
     {
-        if (_crumbTab is { } old)
-        {
-            old.PropertyChanged -= OnCrumbTabChanged;
-        }
-
-        _crumbTab = tab;
-        tab.PropertyChanged += OnCrumbTabChanged;
-        DropCrumbs(tab.Breadcrumbs);
-    }
-
-    private void OnCrumbTabChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(PaneViewModel.Breadcrumbs) && sender is PaneViewModel tab)
-        {
-            DropCrumbs(tab.Breadcrumbs);
-        }
-    }
-
-    private void DropCrumbs(IReadOnlyList<BreadcrumbItem> next)
-    {
-        foreach (var crumb in _crumbs)
-        {
-            _cascade.AnchorRemoved(crumb);
-        }
-
-        _crumbs = next;
+        trail.CrumbEntered += OnCrumbMouseEnter;
+        trail.CrumbMoved += OnCrumbMouseMove;
+        trail.CrumbLeft += OnCrumbMouseLeave;
+        trail.CrumbPressed += OnCrumbMouseDown;
+        trail.CrumbGone += crumb => _cascade.AnchorRemoved(crumb);
     }
 
     // ---- panes: one PaneView per pane of the shown tab; the layouts shown before stay built ----------
@@ -4262,6 +4249,20 @@ public partial class MainWindow : Window, IMainView, ICardHost
             }
         };
 
+        // The pane's own address bar (#34), as the toolbar's: the press made its pane the active one.
+        WireCrumbs(view.OwnCrumbs);
+        var (frame, _, box) = view.OwnAddress;
+        frame.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!e.Handled && !box.IsVisible && ReferenceEquals(view.Pane, _vm.ActivePane))
+            {
+                e.Handled = true;
+                BeginAddressEdit(view);
+            }
+        };
+        box.PreviewKeyDown += OnAddressKeyDown;
+        box.LostKeyboardFocus += OnAddressLostFocus;
+
         // A list's scrolling only concerns what hangs on its own items.
         view.CardGrid.Scrolled += (_, _) =>
         {
@@ -4328,11 +4329,13 @@ public partial class MainWindow : Window, IMainView, ICardHost
     }
 
     /// <summary><paramref name="node"/> is in the items area of <paramref name="view"/> (not its notice or banner).</summary>
-    private static bool IsInItemsHost(PaneView view, DependencyObject? node)
+    private static bool IsInItemsHost(PaneView view, DependencyObject? node) => IsInside(view.ItemsHost, node);
+
+    private static bool IsInside(FrameworkElement area, DependencyObject? node)
     {
-        for (; node is not null && !ReferenceEquals(node, view); node = ParentOf(node))
+        for (; node is not null and not PaneView; node = ParentOf(node))
         {
-            if (ReferenceEquals(node, view.ItemsHost))
+            if (ReferenceEquals(node, area))
             {
                 return true;
             }

@@ -1,5 +1,5 @@
 <!--
-  One pane of the shown tab (DataContext = PaneViewModel): its notice and error banner, then its
+  One pane of the shown tab (DataContext = PaneViewModel): its name bar (at the top or the bottom, #34), its notice and error banner, then its
   items: the card grid or the details list by the pane's own view mode (CardShape). Only the one
   that is shown has the items; the other gets none, so that it keeps no containers alive and loads
   nothing while hidden. MainWindow builds one per pane of the shown tab (PaneLayout) and marks the
@@ -20,7 +20,9 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!--
@@ -28,7 +30,7 @@
           transparent), the same as its tab's (Slot = TabLayoutViewModel.PaneSlot). The active pane has it
           in full with the frame below; the others lighter. A window of one pane keeps its background.
         -->
-        <Border Grid.RowSpan="3" IsHitTestVisible="False">
+        <Border Grid.RowSpan="5" IsHitTestVisible="False">
             <Border.Style>
                 <Style TargetType="{x:Type Border}">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -74,12 +76,95 @@
             </Border.Style>
         </Border>
 
+        <!--
+          ペインの名前の表示 (#34, MainViewModel.ShowsPaneLabel): while the window is split, the pane's folder in the first
+          or the last row (one pane: the toolbar's address bar says it). By name: a text. By path, and always for a
+          browser tab (its URL): an address bar of the pane's own that works as the toolbar's, with the same crumbs
+          (CrumbTrail) and the same edit (MainWindow.BeginAddressEdit on this box). AddressEdit is Collapsed while not
+          editing, for the reason the toolbar's is (MainWindow.xaml). Margin: inside the active pane's frame.
+        -->
+        <Border x:Name="LabelBar" Margin="2" Background="Transparent">
+            <Border.Style>
+                <Style TargetType="{x:Type Border}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding DataContext.ShowsPaneLabel, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True" />
+                                <Condition Binding="{Binding IsSplit, ElementName=Root}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding DataContext.PaneLabelAtBottom, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                            <Setter Property="Grid.Row" Value="4" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <TextBlock Margin="10,4" HorizontalAlignment="Left" Text="{Binding LabelName}" ToolTip="{Binding LabelPath}"
+                           FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Text}">
+                    <TextBlock.Style>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsBrowserTab}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding DataContext.PaneLabelIsPath, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <!-- built as the toolbar's (MainWindow.xaml, AddressBar): the frame, what it shows (hidden while editing), the box over it -->
+                <Border x:Name="AddressFrame" Margin="4,3" CornerRadius="6" BorderThickness="1"
+                        Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}">
+                    <Border.Style>
+                        <Style TargetType="{x:Type Border}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsBrowserTab}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding DataContext.PaneLabelIsPath, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid>
+                        <Border Background="Transparent" Cursor="IBeam">
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}">
+                                    <Setter Property="ToolTip" Value="クリックでパスを入力・コピー（Enter でこのペインに表示）" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBrowserTab}" Value="True">
+                                            <Setter Property="ToolTip" Value="クリックで URL を入力（Enter でこのペインに表示）" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                        <Grid x:Name="AddressShown" Margin="1,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <views:CrumbTrail x:Name="Trail" Crumbs="{Binding Breadcrumbs}" FullPath="{Binding AddressText}" />
+                            <TextBlock Text="空のペイン（クリックでパスを入力）" Margin="4,3" FontSize="13" Foreground="{DynamicResource Brush.Muted}" IsHitTestVisible="False"
+                                       TextTrimming="CharacterEllipsis" Visibility="{Binding IsPlaceholder, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding Url}" Margin="4,3" FontSize="13" IsHitTestVisible="False"
+                                       TextTrimming="CharacterEllipsis" Visibility="{Binding IsBrowserTab, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                        <TextBox x:Name="AddressEdit" Style="{StaticResource AddressBox}" Visibility="Collapsed" AutomationProperties.Name="このペインのアドレス" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
         <!-- Notice and error banner of this pane (§8.4, §10.2) -->
-        <Border Grid.Row="0" Margin="16,8,16,0" Padding="12,7" CornerRadius="8" Background="{DynamicResource Brush.WarnSoft}"
+        <Border Grid.Row="1" Margin="16,8,16,0" Padding="12,7" CornerRadius="8" Background="{DynamicResource Brush.WarnSoft}"
                 Visibility="{Binding NoticeText, Converter={StaticResource NotEmptyToVis}}">
             <TextBlock Text="{Binding NoticeText}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warn}" />
         </Border>
-        <Border Grid.Row="1" Margin="16,8,16,0" Padding="12,8" CornerRadius="8" Background="{DynamicResource Brush.DangerSoft}"
+        <Border Grid.Row="2" Margin="16,8,16,0" Padding="12,8" CornerRadius="8" Background="{DynamicResource Brush.DangerSoft}"
                 Visibility="{Binding BannerText, Converter={StaticResource NotEmptyToVis}}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Padding="10,3" Margin="12,0,0,0"
@@ -96,7 +181,7 @@
         </Border>
 
         <!-- transparent, not null: a press on the blank area clears the selection, a right click there offers 貼り付け -->
-        <Grid x:Name="Host" Grid.Row="2" Background="Transparent">
+        <Grid x:Name="Host" Grid.Row="3" Background="Transparent">
             <views:CardGrid x:Name="Grid" CardShape="{Binding CardShape}"
                             CropThumbnails="{Binding DataContext.CropCardThumbnails, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                             ShowTextPreviews="{Binding DataContext.ShowCardPreviews, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
@@ -200,7 +285,7 @@
           shows is seen only while the page is hidden: a drag over the panes (the WebView2 is a window of its own,
           drawn over anything of WPF).
         -->
-        <Border x:Name="BrowserSlot" Grid.Row="2" Margin="2" Background="{DynamicResource Brush.Surface}"
+        <Border x:Name="BrowserSlot" Grid.Row="3" Margin="2" Background="{DynamicResource Brush.Surface}"
                 Visibility="{Binding IsBrowserTab, Converter={StaticResource BoolToVis}}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="460">
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text}" />
@@ -209,12 +294,12 @@
         </Border>
 
         <!-- A tab dragged from the strip would go in this pane (MainWindow: TabDraggedOverPanes) -->
-        <Border Grid.RowSpan="3" Margin="6" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource Brush.Accent}"
+        <Border Grid.RowSpan="5" Margin="6" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource Brush.Accent}"
                 Background="{DynamicResource Brush.AccentSoft}" Opacity="0.6" IsHitTestVisible="False"
                 Visibility="{Binding IsTabDropTarget, ElementName=Root, Converter={StaticResource BoolToVis}}" />
 
         <!-- The active pane of a split tab: an accent frame over the whole pane (never in the way of the pointer) -->
-        <Border Grid.RowSpan="3" BorderThickness="2" BorderBrush="{DynamicResource Brush.Accent}" IsHitTestVisible="False">
+        <Border Grid.RowSpan="5" BorderThickness="2" BorderBrush="{DynamicResource Brush.Accent}" IsHitTestVisible="False">
             <Border.Style>
                 <Style TargetType="{x:Type Border}">
                     <Setter Property="Visibility" Value="Collapsed" />

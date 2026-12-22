@@ -47,7 +47,8 @@
         <RepeatButton x:Name="LeftArrow" Style="{StaticResource Btn.TabScroll}" Content="&#xEDD9;" ToolTip="左のタブを表示" AutomationProperties.Name="左のタブを表示" />
         <RepeatButton x:Name="RightArrow" Style="{StaticResource Btn.TabScroll}" Content="&#xEDDA;" ToolTip="右のタブを表示" AutomationProperties.Name="右のタブを表示" />
     </StackPanel>
-    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False">
+    <!-- transparent, not null: a double click right of ＋ turns full screen on or off (OnBlankPress) -->
+    <ScrollViewer x:Name="Scroller" Background="Transparent" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Orientation="Horizontal">
         <ItemsControl x:Name="Tabs" ItemsSource="{Binding Tabs}" Focusable="False" Background="Transparent">
             <ItemsControl.ItemsPanel>

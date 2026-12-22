@@ -199,6 +199,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _paneCloseClosesTab;
 
+    /// <summary>ペイン: ペインの名前を表示する (<see cref="AppSettings.ShowPaneLabel"/>).</summary>
+    [ObservableProperty]
+    private bool _showPaneLabel;
+
+    /// <summary>ペイン: the bar says the full path, not the name (<see cref="AppSettings.PaneLabel"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPaneLabelName))]
+    private bool _isPaneLabelPath;
+
+    /// <summary>ペイン: the bar is at the bottom of the pane (<see cref="AppSettings.PaneLabelPosition"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPaneLabelTop))]
+    private bool _isPaneLabelBottom;
+
     /// <summary>表示: 名前列に対してカスケードを表示する (<see cref="AppSettings.DetailsCascadeOnNameColumn"/>).</summary>
     [ObservableProperty]
     private bool _detailsCascadeOnNameColumn;
@@ -294,6 +308,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         _paneReuseOpenTabs = settings.PaneReuseOpenTabs;
         _maxPanesText = settings.MaxPanes.ToString(CultureInfo.InvariantCulture);
         _paneCloseClosesTab = settings.PaneCloseClosesTab;
+        _showPaneLabel = settings.ShowPaneLabel;
+        _isPaneLabelPath = PaneLabel.ShowsPath(settings.PaneLabel);
+        _isPaneLabelBottom = PaneLabel.IsBottom(settings.PaneLabelPosition);
         _detailsCascadeOnNameColumn = settings.DetailsCascadeOnNameColumn;
         _cropCardThumbnails = settings.CropCardThumbnails;
         _fullScreen = settings.FullScreen;
@@ -370,6 +387,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     // Same as the theme: only "checked" counts.
+    public bool IsPaneLabelName
+    {
+        get => !IsPaneLabelPath;
+        set => IsPaneLabelPath = !value;
+    }
+
+    public bool IsPaneLabelTop
+    {
+        get => !IsPaneLabelBottom;
+        set => IsPaneLabelBottom = !value;
+    }
+
     public bool IsMessageTop
     {
         get => MessagePlacement == MessagePlacement.Top;
@@ -672,6 +701,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.PaneAutoRecord = PaneAutoRecord;
         settings.PaneReuseOpenTabs = PaneReuseOpenTabs;
         settings.PaneCloseClosesTab = PaneCloseClosesTab;
+        settings.ShowPaneLabel = ShowPaneLabel;
+        settings.PaneLabel = PaneLabel.LabelSetting(IsPaneLabelPath);
+        settings.PaneLabelPosition = PaneLabel.PositionSetting(IsPaneLabelBottom);
         settings.MaxPanes = MaxPanes;
         settings.DetailsCascadeOnNameColumn = DetailsCascadeOnNameColumn;
         settings.CropCardThumbnails = CropCardThumbnails;

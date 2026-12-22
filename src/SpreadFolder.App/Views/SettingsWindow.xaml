@@ -360,6 +360,27 @@
                                Style="{StaticResource Help}" Margin="0,6,0,8" />
                     <CheckBox Content="ペインを閉じたときにタブも閉じる" IsChecked="{Binding PaneCloseClosesTab}" />
 
+                    <TextBlock Text="ペインの名前の表示" Style="{StaticResource Section}" />
+                    <CheckBox Content="ペインごとにフォルダ名・パスを表示する" IsChecked="{Binding ShowPaneLabel}" />
+                    <StackPanel Orientation="Horizontal" Margin="20,4,0,0" IsEnabled="{Binding ShowPaneLabel}">
+                        <Border CornerRadius="8" Padding="3" Background="{DynamicResource Brush.Surface2}"
+                                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PaneLabel" Content="フォルダ名" IsChecked="{Binding IsPaneLabelName}" />
+                                <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PaneLabel" Content="フォルダパス" IsChecked="{Binding IsPaneLabelPath}" Margin="3,0,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="8" Padding="3" Margin="12,0,0,0" Background="{DynamicResource Brush.Surface2}"
+                                BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PaneLabelPosition" Content="上部" IsChecked="{Binding IsPaneLabelTop}" MinWidth="56" />
+                                <RadioButton Style="{StaticResource Toggle.Choice}" GroupName="PaneLabelPosition" Content="下部" IsChecked="{Binding IsPaneLabelBottom}" MinWidth="56" Margin="3,0,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="オンにすると、ペインを分割しているとき、各ペインの上部か下部に、開いているフォルダの名前またはパスを表示します。Web ページのペインには、同じ位置に URL を入力できるアドレスバーを表示します。オフ（既定）でも、一覧の空いているところにマウスを止めるとフォルダのパスが出ます。"
+                               Style="{StaticResource Help}" Margin="20,6,0,0" />
+
                     <TextBlock Text="登録ペイン" Style="{StaticResource Section}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
