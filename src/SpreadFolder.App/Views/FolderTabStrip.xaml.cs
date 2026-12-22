@@ -958,6 +958,9 @@ public partial class FolderTabStrip : UserControl
     private double? MiddleOf(IReadOnlyList<TabLayoutViewModel> block) =>
         EdgesOf(block[0]) is { } first && EdgesOf(block[^1]) is { } last ? (first.Left + last.Right) / 2 : null;
 
+    /// <summary>The tab being dragged by itself (not a group by its bar), null when none: the drag holds the mouse capture.</summary>
+    public TabLayoutViewModel? DraggedTab => _moving && !_groupDrag && Tabs.IsMouseCaptured ? _pressed : null;
+
     /// <summary>How far below the strip a dragged tab is still over it (DIP).</summary>
     private const double DragOutMargin = 8;
 

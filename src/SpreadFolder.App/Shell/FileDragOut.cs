@@ -45,6 +45,12 @@ public sealed class OutgoingDrag(DataObject data, IReadOnlyList<string> paths, b
     /// </summary>
     public (string Name, string Url)? Bookmark { get; init; }
 
+    /// <summary>
+    /// A folder name of an address bar is dragged: never moved or copied into a folder (<see cref="IntoFolders"/> is
+    /// false: it is often a parent of what is shown), but released on the 登録フォルダ section it is registered.
+    /// </summary>
+    public bool FromAddressBar { get; init; }
+
     public DragDropEffects AllowedEffects => FileDragOut.EffectsFor(MoveAllowed);
 
     /// <summary>The drag really ran (<see cref="FileDragOut.Run"/> did not refuse it).</summary>

@@ -198,7 +198,11 @@ public partial class MainWindow
             Point p = PointFromScreen(new Point(x, y));
             double toggleLeft = SidebarToggle.IsVisible ? SidebarToggle.TranslatePoint(default, this).X : 8;
             // onWindow: another app's window over the band or the overlay does not count
-            inZone = onWindow && SidebarAutoReveal.IsInRevealZone(p.X, p.Y, ActualHeight, toggleLeft) && Mouse.Captured is null;
+            // a drag of the app's own holds the button down, whatever WPF still counts as captured; a tab of the strip
+            // is dragged with the capture, and opens it when the sidebar takes it (登録フォルダ, ブックマーク)
+            inZone = onWindow && SidebarAutoReveal.IsInRevealZone(p.X, p.Y, ActualHeight, toggleLeft)
+                && (FileDragOut.IsDragging || Mouse.Captured is null
+                    || TabStrip.DraggedTab is { } tab && (RegistersTab(tab) || BookmarksTab(tab)));
             over = _sidebarOverlay && onWindow && (SidebarPane.IsMouseOver || IsOverOverlay(p)) || _cascade.IsPointerOverLists;
         }
 
@@ -240,7 +244,7 @@ public partial class MainWindow
         OverlayGrip.Visibility = Visibility.Visible;
         SidebarReveal = 0;
         SidebarPane.Visibility = Visibility.Visible;
-        HidePagesForDrag(false); // recomputed: the overlay's place is cut out of the pages while it is out
+        HidePagesForDrag(_pagesHiddenForDrag); // recomputed (a drag running keeps them hidden): the overlay's place is cut out of the pages while it is out
         SlideSidebar(1, () => { });
     }
 
@@ -270,7 +274,7 @@ public partial class MainWindow
         SidebarPane.Opacity = 1;
         SidebarSlide.X = 0;
         OverlayGrip.Visibility = Visibility.Collapsed;
-        HidePagesForDrag(false); // recomputed: the pages get their whole windows back
+        HidePagesForDrag(_pagesHiddenForDrag); // recomputed (a drag running keeps them hidden): the pages get their whole windows back
     }
 
     private void OnOverlayGripDelta(object sender, DragDeltaEventArgs e)
