@@ -697,6 +697,18 @@ public sealed class AppSettings
     public bool PaneCloseClosesTab { get; set; }
 
     /// <summary>
+    /// ペインの名前を表示する (#34): while the window is split, each pane has a bar with its folder (<see cref="PaneLabel"/>) at its
+    /// <see cref="PaneLabelPosition"/>, a browser tab one with its URL. Off by default.
+    /// </summary>
+    public bool ShowPaneLabel { get; set; }
+
+    /// <summary>What the bar of a pane says: <c>name</c> (the folder's name) or <c>path</c> (its full path).</summary>
+    public string? PaneLabel { get; set; } = Layout.PaneLabel.Name;
+
+    /// <summary>Where the bar is in the pane: <c>top</c> or <c>bottom</c>.</summary>
+    public string? PaneLabelPosition { get; set; } = Layout.PaneLabel.Top;
+
+    /// <summary>
     /// 並べられるペインの数: the most panes a split may make (<see cref="PaneRules.PaneLimitMin"/>–<see cref="PaneRules.PaneLimitMax"/>,
     /// default <see cref="PaneRules.PaneLimitDefault"/>). Lowering it keeps the groups that have more panes: they only
     /// refuse a further split.
@@ -1096,6 +1108,8 @@ public sealed class AppSettings
         ItemMenu = ItemMenuStyles.ToSetting(ItemMenuStyles.FromSetting(ItemMenu));
         WebSearchEngine = WebSearchEngines.ToSetting(WebSearchEngines.FromSetting(WebSearchEngine));
         MessagePosition = MessagePlacements.ToSetting(MessagePlacements.FromSetting(MessagePosition));
+        PaneLabel = Layout.PaneLabel.LabelSetting(Layout.PaneLabel.ShowsPath(PaneLabel));
+        PaneLabelPosition = Layout.PaneLabel.PositionSetting(Layout.PaneLabel.IsBottom(PaneLabelPosition));
         RecentLimit = Math.Clamp(RecentLimit, 10, 500);
         FrequentLimit = Math.Clamp(FrequentLimit, 10, 200);
         ThumbCacheMb = Math.Clamp(ThumbCacheMb, 0, ThumbCacheMbMax);

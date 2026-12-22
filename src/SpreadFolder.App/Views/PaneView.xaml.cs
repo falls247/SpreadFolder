@@ -37,6 +37,7 @@ public partial class PaneView : UserControl
         // Tunnels before every handler below the pane (cards, rows, the blank area, the column titles):
         // they all act on the active pane, which is this one by then.
         PreviewMouseDown += (_, _) => ActivationRequested?.Invoke(this);
+        WireBlankTip();
     }
 
     /// <summary>A press anywhere in the pane: it is to become the active pane.</summary>
@@ -86,6 +87,15 @@ public partial class PaneView : UserControl
 
     /// <summary>Where a browser tab's page goes when this pane is in a pane group (MainWindow.Browser.cs lays the page over it).</summary>
     public FrameworkElement BrowserArea => BrowserSlot;
+
+    /// <summary>The bar with the pane's folder (#34): a drop on it is one on the pane's items.</summary>
+    public FrameworkElement NameBar => LabelBar;
+
+    /// <summary>The pane's own address bar in <see cref="NameBar"/> (the path by crumbs, a browser tab's URL): its frame, what it shows, the edit box over it.</summary>
+    public (Border Frame, FrameworkElement Shown, TextBox Box) OwnAddress => (AddressFrame, AddressShown, AddressEdit);
+
+    /// <summary>The crumbs of <see cref="OwnAddress"/>.</summary>
+    public CrumbTrail OwnCrumbs => Trail;
 
     /// <summary>The items area (under the banner): its blank part is the pane's folder for a drop, a paste, the blank menu.</summary>
     public FrameworkElement ItemsHost => Host;

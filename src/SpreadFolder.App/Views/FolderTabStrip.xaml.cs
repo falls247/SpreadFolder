@@ -137,11 +137,36 @@ public partial class FolderTabStrip : UserControl
                 QueueFit(); // a tab got wider or narrower (a new tab is laid out, a group collapsed, …)
             }
         };
+        PreviewMouseDown += OnBlankPress;
         SizeChanged += (_, _) => QueueFit();
         LeftArrow.Click += (_, _) => Step(-1);
         RightArrow.Click += (_, _) => Step(1);
         Loaded += (_, _) => AttachWheelHook();
         Unloaded += (_, _) => DetachWheelHook();
+    }
+
+    /// <summary>The press before this one was on the blank right of ＋ too (<see cref="OnBlankPress"/>).</summary>
+    private bool _blankPressed;
+
+    /// <summary>
+    /// A double click on the blank right of ＋ turns full screen on or off (#35), as F11. Both presses must be on the
+    /// blank: the × of the last tab leaves the blank under the pointer, and a quick second click there is no double click.
+    /// By position, not by the element hit: a disabled ＋ is not hit, its press lands on what is behind it.
+    /// </summary>
+    private void OnBlankPress(object sender, MouseButtonEventArgs e)
+    {
+        bool blank = e.ChangedButton == MouseButton.Left && Scroller.IsMouseOver
+            && e.GetPosition(AddPaneButton).X > AddPaneButton.ActualWidth;
+        if (e.ClickCount == 2 && blank && _blankPressed && _vm is not null)
+        {
+            e.Handled = true;
+            _blankPressed = false;
+            Interacted?.Invoke();
+            _vm.ToggleFullScreenCommand.Execute(null);
+            return;
+        }
+
+        _blankPressed = blank && e.ClickCount == 1;
     }
 
     // ---- scrolling: ◀ / ▶, the wheel and the horizontal wheel ----

@@ -72,7 +72,8 @@ public sealed partial class PaneViewModel : ObservableObject
     private NavLocation? _identityLocation;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTop), nameof(ShowClearHistory), nameof(ShowFilter), nameof(CanGoUp), nameof(Title), nameof(ToolTipText))]
+    [NotifyPropertyChangedFor(nameof(IsTop), nameof(ShowClearHistory), nameof(ShowFilter), nameof(CanGoUp), nameof(Title), nameof(ToolTipText),
+        nameof(LabelPath), nameof(LabelName))]
     private NavLocation _location;
 
     /// <summary>The shown cards: sorted, at the top level filtered (<see cref="Filter"/>), and searched (<see cref="SearchText"/>).</summary>
@@ -2092,11 +2093,11 @@ public sealed partial class PaneViewModel : ObservableObject
         if (next.Count != Breadcrumbs.Count || !next.Zip(Breadcrumbs).All(p => p.First.SameAs(p.Second)))
         {
             // The same path keeps its crumbs (every load starts here): a crumb is a cascade anchor,
-            // and a replaced one would take the list under it away (MainWindow.DropCrumbs).
+            // and a replaced one would take the list under it away (CrumbTrail.CrumbGone).
             Breadcrumbs = next;
         }
 
-        AddressText = NetworkPaths.IsRoot(fullPath) ? NetworkPaths.RootName : RecycleBinPaths.IsRoot(fullPath) ? RecycleBinPaths.RootName : fullPath;
+        AddressText = ShownPath(fullPath);
 
         string SeparatorAfter(int i) =>
             i == items.Count - 1 ? string.Empty
@@ -2108,6 +2109,18 @@ public sealed partial class PaneViewModel : ObservableObject
     /// <summary>The shown folder's full path (null at a top list or for the placeholder): the tooltip of the address bar's "…".</summary>
     [ObservableProperty]
     private string? _addressText;
+
+    private static string? ShownPath(string? path) =>
+        NetworkPaths.IsRoot(path) ? NetworkPaths.RootName : RecycleBinPaths.IsRoot(path) ? RecycleBinPaths.RootName : path;
+
+    /// <summary>
+    /// The folder's path as the user reads it: the tip of the pane's blank area and of its name (#34).
+    /// Null where there is none: a top list, an empty pane, a browser tab.
+    /// </summary>
+    public string? LabelPath => IsPlaceholder || IsBrowserTab ? null : ShownPath(CurrentFolderPath);
+
+    /// <summary>The pane's bar with 「フォルダ名」: the tab's name.</summary>
+    public string LabelName => IsPlaceholder ? "空のペイン" : Title;
 
     partial void OnLocationChanged(NavLocation value)
     {

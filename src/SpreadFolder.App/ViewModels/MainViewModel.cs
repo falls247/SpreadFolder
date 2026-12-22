@@ -196,6 +196,28 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _cropCardThumbnails;
 
     /// <summary>
+    /// ペインの名前を表示する (#34, <see cref="AppSettings.ShowPaneLabel"/>): each pane of a split has its bar
+    /// (PaneView.LabelBar). Read at startup and after the settings' OK (<see cref="ApplyPaneLabel"/>).
+    /// </summary>
+    [ObservableProperty]
+    private bool _showsPaneLabel;
+
+    /// <summary>The panes' bars say the full path (<see cref="AppSettings.PaneLabel"/>).</summary>
+    [ObservableProperty]
+    private bool _paneLabelIsPath;
+
+    /// <summary>The panes' bars are at the bottom (<see cref="AppSettings.PaneLabelPosition"/>).</summary>
+    [ObservableProperty]
+    private bool _paneLabelAtBottom;
+
+    private void ApplyPaneLabel(AppSettings settings)
+    {
+        PaneLabelIsPath = PaneLabel.ShowsPath(settings.PaneLabel);
+        PaneLabelAtBottom = PaneLabel.IsBottom(settings.PaneLabelPosition);
+        ShowsPaneLabel = settings.ShowPaneLabel;
+    }
+
+    /// <summary>
     /// カード内にプレビューを表示する (<see cref="AppSettings.ShowCardPreviews"/>): text files' cards show their
     /// first lines. Read at startup and after the settings' OK.
     /// </summary>
@@ -509,6 +531,7 @@ public sealed partial class MainViewModel : ObservableObject
         var settings = Settings;
         SyncView(() => CardSize = settings.CardSize); // the selected tab's follows below
         CropCardThumbnails = settings.CropCardThumbnails;
+        ApplyPaneLabel(settings);
         ShowCardPreviews = settings.ShowCardPreviews;
         CardViewModel.OpensOnDoubleClick = settings.OpenOnDoubleClick;
         CardViewModel.ShowsSyncOverlay = settings.ShowSyncOverlays;
@@ -1524,6 +1547,12 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task NavigateCrumb(BreadcrumbItem? crumb)
     {
+        // A crumb of a pane's own bar (#34) moves that pane. A press made it the active one; the keyboard or UI Automation did not.
+        if (crumb is not null && VisiblePanes.FirstOrDefault(p => p.Breadcrumbs.Contains(crumb)) is { } owner)
+        {
+            ActivatePane(owner);
+        }
+
         if (crumb?.Target is null || crumb.Target == ActivePane.Location)
         {
             return Task.CompletedTask;
@@ -5080,6 +5109,7 @@ public sealed partial class MainViewModel : ObservableObject
         FullScreenShowsTaskbar = after.FullScreenShowTaskbar; // before IsFullScreen: entering it uses the area
         IsFullScreen = after.FullScreen;
         CropCardThumbnails = after.CropCardThumbnails;
+        ApplyPaneLabel(after);
         ShowCardPreviews = after.ShowCardPreviews;
         CardViewModel.OpensOnDoubleClick = after.OpenOnDoubleClick;
         Views.HoverTimings.Apply(after.CascadeDelayMs, after.FlyoutDelayMs, after.PreviewDelayMs); // from the next hover

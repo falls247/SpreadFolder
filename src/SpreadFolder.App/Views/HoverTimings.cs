@@ -65,6 +65,9 @@ public static class HoverTimings
     /// </summary>
     public static readonly TimeSpan AimMoving = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>Rest on the blank area of a pane before its folder's path shows (#34): as the tips of the tabs.</summary>
+    public static readonly TimeSpan BlankTip = TimeSpan.FromMilliseconds(700);
+
     public static readonly TimeSpan OverlayFadeIn = TimeSpan.FromMilliseconds(150);
 
     public static readonly TimeSpan OverlayFadeOut = TimeSpan.FromMilliseconds(120);
