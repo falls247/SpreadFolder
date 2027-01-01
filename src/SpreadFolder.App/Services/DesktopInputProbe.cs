@@ -62,6 +62,20 @@ public sealed class DesktopInputProbe : IDisposable
 
     public void Start() => _thread.Start();
 
+    /// <summary>Native focus and menu state for a diagnostic logged by the calling UI thread.</summary>
+    internal static string DescribeCurrentThreadInput()
+    {
+        var info = new Native.GUITHREADINFO { cbSize = (uint)Marshal.SizeOf<Native.GUITHREADINFO>() };
+        nint foreground = Native.GetForegroundWindow();
+        if (!Native.GetGUIThreadInfo(Native.GetCurrentThreadId(), ref info))
+        {
+            return $"foreground=0x{foreground:x}, native input unavailable";
+        }
+
+        return $"foreground=0x{foreground:x}, nativeFocus=0x{info.hwndFocus:x}, "
+            + $"nativeMenuOwner=0x{info.hwndMenuOwner:x}, capture=0x{info.hwndCapture:x}, flags=0x{info.flags:x}";
+    }
+
     public void Dispose()
     {
         _stop.Set();

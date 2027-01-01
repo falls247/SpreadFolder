@@ -162,6 +162,8 @@ public partial class MainWindow : Window, IMainView, ICardHost
             }
         };
         BuildPanes();
+        PreviewKeyDown += OnPreviewKeyDown;
+        WireSearchDiagnostics();
         WirePaneAdjust();
         WireCrumbs(Trail);
         WatchSelection(vm.ActivePane);
@@ -378,7 +380,6 @@ public partial class MainWindow : Window, IMainView, ICardHost
             }
         };
         theme.ThemeChanged += () => _theme.ApplyTitleBar(this);
-        PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         PreviewMouseDown += OnPreviewMouseDown;
         DragEnter += OnDragEnter;
@@ -2666,6 +2667,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
     {
         if (_creatingItem && !_rename.IsOpen)
         {
+            LogSearchTyping("buffered for new item");
             _typeAhead.Append(e.Text);
             e.Handled = true;
             return;
@@ -2673,6 +2675,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
 
         if (_vm.IsBrowserShown)
         {
+            LogSearchTyping("ignored in browser pane");
             return; // a browser tab has no list to jump in or search: the text is the page's (or nobody's)
         }
 
@@ -2705,11 +2708,17 @@ public partial class MainWindow : Window, IMainView, ICardHost
             || Keyboard.FocusedElement is TextBoxBase or Selector
             || (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) != 0)
         {
+            if (!SearchEdit.IsKeyboardFocusWithin && !IsAddressEditing)
+            {
+                LogSearchTyping("blocked before type-ahead");
+            }
+
             return false;
         }
 
         long now = Environment.TickCount64;
         var step = TypeAhead.Decide(_typedName.ToString(), text, now - _typedNameAt);
+        LogSearchTyping(step.Action.ToString());
         switch (step.Action)
         {
             case TypeAheadAction.Jump:
@@ -3234,9 +3243,11 @@ public partial class MainWindow : Window, IMainView, ICardHost
     {
         if (!_vm.HasTab || _rename.IsOpen || ActiveList.IsMarqueeRunning)
         {
+            LogSearchInput("open refused");
             return;
         }
 
+        bool opening = !IsSearchEditing;
         EndAddressEdit();
         _cascade.SetEditing(true); // no hover opens a list over the items, and Esc reaches the box
         if (!IsSearchEditing)
@@ -3250,6 +3261,10 @@ public partial class MainWindow : Window, IMainView, ICardHost
 
         SearchEdit.Focus();
         SearchEdit.SelectAll();
+        if (opening || !SearchEdit.IsKeyboardFocusWithin)
+        {
+            LogSearchInput("open completed");
+        }
     }
 
     /// <summary>
@@ -3270,7 +3285,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
     }
 
     /// <summary>Closes the box; what was typed stays the tab's search (the chip shows it).</summary>
-    private void EndSearch()
+    private void EndSearch([System.Runtime.CompilerServices.CallerMemberName] string reason = "")
     {
         if (!IsSearchEditing || _searchEnding)
         {
@@ -3280,6 +3295,7 @@ public partial class MainWindow : Window, IMainView, ICardHost
         _searchEnding = true;
         try
         {
+            LogSearchInput($"close from {reason}");
             ApplySearchNow();
             if (_searchTab is not null)
             {
